@@ -57,8 +57,8 @@ public async Task InitializeAsync()
 
     public new async Task DisposeAsync()
     {
-        await _sqlContainer.DisposeAsync();
-        await base.DisposeAsync();
+    await base.DisposeAsync();
+    await _sqlContainer.DisposeAsync();
     }
 }
 
