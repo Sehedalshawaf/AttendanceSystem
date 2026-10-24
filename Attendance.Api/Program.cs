@@ -1,7 +1,10 @@
+using Attendance.Application.Interfaces;
+using Attendance.Infrastructure.Security;
 using Attendance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 
 builder.Services.AddDbContext<AttendanceDbContext>(options =>
     options.UseSqlServer(
