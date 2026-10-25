@@ -67,7 +67,7 @@ public class AuthLoginTests : IClassFixture<AttendanceApiFactory>
         Assert.NotNull(result);
         Assert.False(string.IsNullOrWhiteSpace(result.AccessToken));
         Assert.Equal(3600, result.ExpiresIn);
-        Assert.Null(result.RefreshToken);
+        Assert.False(string.IsNullOrWhiteSpace(result.RefreshToken));
     }
     [Fact]
 public async Task Login_WithWrongPassword_ReturnsUnauthorized()
