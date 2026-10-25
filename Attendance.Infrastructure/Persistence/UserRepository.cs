@@ -1,0 +1,22 @@
+using Attendance.Application.Interfaces;
+using Attendance.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Attendance.Infrastructure.Persistence;
+
+public class UserRepository : IUserRepository
+{
+    private readonly AttendanceDbContext _context;
+
+    public UserRepository(AttendanceDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<User?> GetByEmailAsync(string email)
+    {
+        return await _context.Users
+            .Include(u => u.Employee)
+            .FirstOrDefaultAsync(u => u.Email == email);
+    }
+}

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Time.Testing;
 using Attendance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,19 @@ public IServiceScope CreateDbContextScope()
 protected override void ConfigureWebHost(
     Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
 {
+    // JWT test ayarları
+    builder.ConfigureAppConfiguration((context, config) =>
+    {
+        config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Key"] = "AttendanceSystemIntegrationTestKeyOnly2026SecureLength123456",
+            ["Jwt:Issuer"] = "AttendanceSystem",
+            ["Jwt:Audience"] = "AttendanceSystem",
+            ["Jwt:AccessTokenMinutes"] = "60"
+        });
+    });
+
+    // Mevcut veritabanı ve zaman ayarları
     builder.ConfigureServices(services =>
     {
         services.RemoveAll<DbContextOptions<AttendanceDbContext>>();
