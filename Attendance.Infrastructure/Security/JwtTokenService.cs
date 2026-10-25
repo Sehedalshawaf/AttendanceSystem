@@ -10,6 +10,8 @@ namespace Attendance.Infrastructure.Security;
 public class JwtTokenService : IJwtTokenService
 {
     private readonly IConfiguration _configuration;
+    public int AccessTokenLifetimeSeconds =>
+    int.Parse(_configuration["Jwt:AccessTokenMinutes"] ?? "60") * 60;
 
     public JwtTokenService(IConfiguration configuration)
     {

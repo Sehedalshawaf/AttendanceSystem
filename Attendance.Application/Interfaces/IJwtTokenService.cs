@@ -6,4 +6,6 @@ public interface IJwtTokenService
         int userId,
         string role,
         int? employeeId);
+
+    int AccessTokenLifetimeSeconds { get; }
 }

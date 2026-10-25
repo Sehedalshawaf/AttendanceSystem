@@ -42,7 +42,7 @@ public class LoginService
         {
             AccessToken = accessToken,
             RefreshToken = null,
-            ExpiresIn = 60 * 60
+            ExpiresIn = _jwtTokenService.AccessTokenLifetimeSeconds
         };
     }
 }
