@@ -1,4 +1,3 @@
-
 using Attendance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +13,10 @@ public class AttendanceDbContext : DbContext
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Employee> Employees => Set<Employee>();
+
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Holiday> Holidays => Set<Holiday>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
