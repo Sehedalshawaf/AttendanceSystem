@@ -40,6 +40,8 @@ public class AdminWorkScheduleTests : IClassFixture<AttendanceApiFactory>
         var email = $"schedule-admin-{Guid.NewGuid():N}@example.com";
         const string password = "AdminPassword123!";
 
+        int adminUserId;
+
         using (var scope = _factory.CreateDbContextScope())
         {
             var db = scope.ServiceProvider
@@ -48,7 +50,7 @@ public class AdminWorkScheduleTests : IClassFixture<AttendanceApiFactory>
             var hasher = scope.ServiceProvider
                 .GetRequiredService<IPasswordHasher>();
 
-            db.Users.Add(new User
+                      var admin = new User
             {
                 Email = email,
                 PasswordHash = hasher.Hash(password),
@@ -56,9 +58,12 @@ public class AdminWorkScheduleTests : IClassFixture<AttendanceApiFactory>
                 IsActive = true,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
-            });
+            };
 
+            db.Users.Add(admin);
             await db.SaveChangesAsync();
+
+            adminUserId = admin.Id;
         }
 
         // Admin olarak giriş yap.
@@ -115,6 +120,11 @@ using (var emptyJson = JsonDocument.Parse(
             });
 
         Assert.Equal(HttpStatusCode.Created, v1Response.StatusCode);
+        var v1 = await v1Response.Content
+    .ReadFromJsonAsync<WorkDayScheduleResponse>();
+
+Assert.NotNull(v1);
+Assert.Equal(adminUserId, v1.CreatedByUserId);
 
         // V2 oluştur: 1 Haziran 2026.
         var v2Response = await client.PostAsJsonAsync(
@@ -129,6 +139,31 @@ using (var emptyJson = JsonDocument.Parse(
             });
 
         Assert.Equal(HttpStatusCode.Created, v2Response.StatusCode);
+        var v2 = await v2Response.Content
+    .ReadFromJsonAsync<WorkDayScheduleResponse>();
+
+Assert.NotNull(v2);
+Assert.Equal(adminUserId, v2.CreatedByUserId);
+        // Duplicate effective date check:
+var duplicateResponse = await client.PostAsJsonAsync(
+    "/admin/work-schedule",
+    new WorkDayScheduleRequest
+    {
+        EffectiveFrom = new DateOnly(2026, 6, 1),
+        Days = new List<bool> { true, true, true, true, true, false, false }
+    });
+
+Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+// Invalid day count check:
+var invalidDaysResponse = await client.PostAsJsonAsync(
+    "/admin/work-schedule",
+    new WorkDayScheduleRequest
+    {
+        EffectiveFrom = new DateOnly(2026, 8, 1),
+        Days = new List<bool> { true, true, true, true, true, false }
+    });
+
+Assert.Equal(HttpStatusCode.BadRequest, invalidDaysResponse.StatusCode);
 
         // Effective schedule helper kontrolü.
         using (var scope = _factory.CreateDbContextScope())
@@ -185,4 +220,78 @@ using (var emptyJson = JsonDocument.Parse(
             item => item.GetProperty("effectiveFrom").GetString()
                 == "2026-06-01");
     }
+    [Fact]
+public async Task Employee_CannotAccessAdminWorkSchedule()
+{
+    var email = $"employee-{Guid.NewGuid():N}@example.com";
+    const string password = "TestPassword123!";
+    var now = DateTime.UtcNow;
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        var user = new User
+        {
+            Email = email,
+            PasswordHash = hasher.Hash(password),
+            Role = UserRole.Employee,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        var employee = new Employee
+        {
+            User = user,
+            FirstName = "Test",
+            LastName = "Employee",
+            Code = $"EMP-{Guid.NewGuid():N}",
+            RequiredHoursPerDay = 8m,
+            AnnualVacationDays = 20,
+            HireDate = now,
+            IsActive = true
+        };
+
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+    var getResponse = await client.GetAsync("/admin/work-schedule");
+    Assert.Equal(HttpStatusCode.Forbidden, getResponse.StatusCode);
+
+    var postResponse = await client.PostAsJsonAsync(
+        "/admin/work-schedule",
+        new WorkDayScheduleRequest
+        {
+            EffectiveFrom = new DateOnly(2026, 9, 1),
+            Days = new List<bool> { true, true, true, true, true, false, false }
+        });
+
+    Assert.Equal(HttpStatusCode.Forbidden, postResponse.StatusCode);
+}
 }
