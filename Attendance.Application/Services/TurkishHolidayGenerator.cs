@@ -84,6 +84,22 @@ public class TurkishHolidayGenerator
             }
         }
 
+                var duplicateDates = holidays
+            .GroupBy(h => h.Date.Date)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+
+        if (duplicateDates.Count > 0)
+        {
+            var dates = string.Join(
+                ", ",
+                duplicateDates.Select(d => d.ToString("yyyy-MM-dd")));
+
+            throw new InvalidOperationException(
+                $"Duplicate holiday dates generated: {dates}");
+        }
+
         return holidays
             .OrderBy(h => h.Date)
             .ToList();

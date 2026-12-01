@@ -22,6 +22,34 @@ namespace Attendance.Infrastructure.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Attendance.Domain.Entities.AppSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("AppSettings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Key = "CompanyTimeZoneId",
+                            Value = "Europe/Istanbul"
+                        },
+                        new
+                        {
+                            Key = "HijriAdjustment",
+                            Value = "0"
+                        });
+                });
+
             modelBuilder.Entity("Attendance.Domain.Entities.Employee", b =>
                 {
                     b.Property<int>("Id")
@@ -185,6 +213,49 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Entities.WorkDayScheduleDay", b =>
+                {
+                    b.Property<int>("ScheduleVersionId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("DayOfWeek")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("IsWorkDay")
+                        .HasColumnType("bit");
+
+                    b.HasKey("ScheduleVersionId", "DayOfWeek");
+
+                    b.ToTable("WorkDayScheduleDays", (string)null);
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Entities.WorkDayScheduleVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("WorkDayScheduleVersions", (string)null);
+                });
+
             modelBuilder.Entity("Attendance.Domain.Entities.Employee", b =>
                 {
                     b.HasOne("Attendance.Domain.Entities.User", "User")
@@ -218,9 +289,36 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Entities.WorkDayScheduleDay", b =>
+                {
+                    b.HasOne("Attendance.Domain.Entities.WorkDayScheduleVersion", "ScheduleVersion")
+                        .WithMany("Days")
+                        .HasForeignKey("ScheduleVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ScheduleVersion");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Entities.WorkDayScheduleVersion", b =>
+                {
+                    b.HasOne("Attendance.Domain.Entities.User", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+                });
+
             modelBuilder.Entity("Attendance.Domain.Entities.User", b =>
                 {
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Entities.WorkDayScheduleVersion", b =>
+                {
+                    b.Navigation("Days");
                 });
 #pragma warning restore 612, 618
         }

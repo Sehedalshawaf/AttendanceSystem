@@ -98,4 +98,25 @@ public class TurkishHolidayGeneratorTests
                 && !h.IsHalfDay);
         }
     }
+    [Fact]
+public void Generate_AppliesHijriAdjustment()
+{
+    var originalHolidays = _generator.Generate(2025, 0);
+    var adjustedHolidays = _generator.Generate(2025, 1);
+
+    var originalBayramDates = originalHolidays
+        .Where(h => h.Name.Contains("Bayram"))
+        .Select(h => h.Date)
+        .OrderBy(d => d)
+        .ToList();
+
+    var adjustedBayramDates = adjustedHolidays
+        .Where(h => h.Name.Contains("Bayram"))
+        .Select(h => h.Date)
+        .OrderBy(d => d)
+        .ToList();
+
+    Assert.False(
+        originalBayramDates.SequenceEqual(adjustedBayramDates));
+}
 }

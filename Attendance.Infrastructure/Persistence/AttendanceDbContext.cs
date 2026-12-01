@@ -17,12 +17,32 @@ public class AttendanceDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<WorkDayScheduleVersion> WorkDayScheduleVersions
+    => Set<WorkDayScheduleVersion>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        base.OnModelCreating(modelBuilder);
+public DbSet<WorkDayScheduleDay> WorkDayScheduleDays
+    => Set<WorkDayScheduleDay>();
 
-        modelBuilder.ApplyConfigurationsFromAssembly(
-            typeof(AttendanceDbContext).Assembly);
-    }
+    
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+
+    modelBuilder.ApplyConfigurationsFromAssembly(
+        typeof(AttendanceDbContext).Assembly);
+
+    modelBuilder.Entity<AppSetting>().HasData(
+        new AppSetting
+        {
+            Key = "CompanyTimeZoneId",
+            Value = "Europe/Istanbul"
+        },
+        new AppSetting
+        {
+            Key = "HijriAdjustment",
+            Value = "0"
+        }
+    );
+}
 }

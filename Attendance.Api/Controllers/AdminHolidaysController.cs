@@ -2,6 +2,7 @@
 using Attendance.Application.DTOs;
 using Attendance.Application.Services;
 using Microsoft.AspNetCore.Authorization;
+using Attendance.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Attendance.Api.Controllers;
@@ -12,11 +13,15 @@ namespace Attendance.Api.Controllers;
 public class AdminHolidaysController : ControllerBase
 {
     private readonly HolidayService _holidayService;
+private readonly IAppSettingRepository _appSettingRepository;
 
-    public AdminHolidaysController(HolidayService holidayService)
-    {
-        _holidayService = holidayService;
-    }
+public AdminHolidaysController(
+    HolidayService holidayService,
+    IAppSettingRepository appSettingRepository)
+{
+    _holidayService = holidayService;
+    _appSettingRepository = appSettingRepository;
+}
 
     [HttpGet]
     public async Task<IActionResult> GetByYear([FromQuery] int year)
@@ -107,48 +112,56 @@ public class AdminHolidaysController : ControllerBase
     }
 
     [HttpPost("generate")]
-    public async Task<IActionResult> Generate(
-        [FromQuery] int year,
-        [FromQuery] bool force = false)
+public async Task<IActionResult> Generate(
+    [FromQuery] int year,
+    [FromQuery] bool force = false)
+{
+    if (year < 1 || year > 9999)
+        return BadRequest("Invalid year.");
+
+    var userIdClaim = User.FindFirst("sub")?.Value;
+
+    if (!int.TryParse(userIdClaim, out var userId))
+        return Unauthorized();
+
+    var adjustmentValue =
+        await _appSettingRepository.GetValueAsync("HijriAdjustment");
+
+    if (!int.TryParse(adjustmentValue, out var hijriAdjustment) ||
+        hijriAdjustment < -2 ||
+        hijriAdjustment > 2)
     {
-        if (year < 1 || year > 9999)
-            return BadRequest("Invalid year.");
-
-        var userIdClaim = User.FindFirst("sub")?.Value;
-
-        if (!int.TryParse(userIdClaim, out var userId))
-            return Unauthorized();
-
-        try
-        {
-            // Temporary default. This will read AppSettings.HijriAdjustment
-            // when Task 12 is implemented.
-            const int hijriAdjustment = 0;
-
-            var holidays = await _holidayService.GenerateHolidaysAsync(
-                year,
-                force,
-                hijriAdjustment,
-                userId);
-
-            return Ok(holidays.Select(h => new
-            {
-                h.Id,
-                h.Date,
-                h.Name,
-                h.IsHalfDay,
-                h.Source
-            }));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(ex.Message);
-        }
+        return StatusCode(
+            StatusCodes.Status500InternalServerError,
+            "HijriAdjustment setting is missing or invalid.");
     }
+
+    try
+    {
+        var holidays = await _holidayService.GenerateHolidaysAsync(
+            year,
+            force,
+            hijriAdjustment,
+            userId);
+
+        return Ok(holidays.Select(h => new
+        {
+            h.Id,
+            h.Date,
+            h.Name,
+            h.IsHalfDay,
+            h.Source
+        }));
+    }
+    catch (ArgumentException ex)
+    {
+        return BadRequest(ex.Message);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Conflict(ex.Message);
+    }
+}
 
     [HttpPatch("{id}")]
     public async Task<IActionResult> Update(

@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using Attendance.Application.DTOs;
 using Attendance.Application.Interfaces;
 using Attendance.Domain.Entities;
+using Attendance.Application.Services;
 using Attendance.Domain.Enums;
 using Attendance.Infrastructure.Persistence;
 using Attendance.Tests.Integration.Infrastructure;
@@ -583,5 +584,99 @@ public async Task GenerateHolidays_AsAdmin_ChecksIdempotencyAndPreservesManualHo
         Assert.True(remainingGeneratedCount > 0);
     }
 }
+[Fact]
+public async Task GenerateHolidays_UsesHijriAdjustmentFromAppSettings()
+{
+    const int year = 2038;
+    const string password = "AdminPassword123!";
+
+    var email = $"holiday-adjustment-{Guid.NewGuid():N}@example.com";
+    var now = DateTime.UtcNow;
+
+    using var scope = _factory.CreateDbContextScope();
+    var db = scope.ServiceProvider
+        .GetRequiredService<AttendanceDbContext>();
+
+    var hasher = scope.ServiceProvider
+        .GetRequiredService<IPasswordHasher>();
+
+    var admin = new User
+    {
+        Email = email,
+        PasswordHash = hasher.Hash(password),
+        Role = UserRole.Admin,
+        IsActive = true,
+        CreatedAtUtc = now,
+        UpdatedAtUtc = now
+    };
+
+    db.Users.Add(admin);
+    await db.SaveChangesAsync();
+
+    var oldHolidays = await db.Holidays
+        .Where(h => h.Date.Year == year)
+        .ToListAsync();
+
+    db.Holidays.RemoveRange(oldHolidays);
+
+    var setting = await db.AppSettings
+        .SingleAsync(s => s.Key == "HijriAdjustment");
+
+    var originalValue = setting.Value;
+    setting.Value = "1";
+
+    await db.SaveChangesAsync();
+
+    try
+    {
+        using var client = _factory.CreateTestClient();
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/auth/login",
+            new LoginRequest
+            {
+                Email = email,
+                Password = password
+            });
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var login = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponse>();
+
+        Assert.NotNull(login);
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue(
+                "Bearer",
+                login.AccessToken);
+
+        var response = await client.PostAsync(
+            $"/admin/holidays/generate?year={year}&force=true",
+            null);
+
+       var errorContent = await response.Content.ReadAsStringAsync();
+
+Assert.Equal(
+    HttpStatusCode.Conflict,
+    response.StatusCode);
+
+Assert.Contains("2038-10-28", errorContent);
+
+        
+    }
+    finally
+    {
+        setting.Value = originalValue;
+
+        var testHolidays = await db.Holidays
+            .Where(h => h.Date.Year == year)
+            .ToListAsync();
+
+        db.Holidays.RemoveRange(testHolidays);
+        await db.SaveChangesAsync();
+    }
+}
+
 
 }
