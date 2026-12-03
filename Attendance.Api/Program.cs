@@ -16,7 +16,11 @@ builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 builder.Services.AddScoped<IHolidayRepository, HolidayRepository>();
 builder.Services.AddScoped<IAppSettingRepository, AppSettingRepository>();
 builder.Services.AddScoped<IWorkDayScheduleRepository, WorkDayScheduleRepository>();
+builder.Services.AddScoped<IAttendanceWindowRepository, AttendanceWindowRepository>();
+builder.Services.AddScoped<IEffectiveConfig>(
+    provider => provider.GetRequiredService<AttendanceWindowRepository>());
 builder.Services.AddScoped<WorkDayScheduleService>();
+builder.Services.AddScoped<AttendanceWindowService>();
 builder.Services.AddScoped<CompanyTimeZoneService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<HolidayService>();

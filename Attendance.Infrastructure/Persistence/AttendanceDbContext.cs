@@ -24,7 +24,10 @@ public class AttendanceDbContext : DbContext
 public DbSet<WorkDayScheduleDay> WorkDayScheduleDays
     => Set<WorkDayScheduleDay>();
 
-    
+    public DbSet<AttendanceWindowVersion> AttendanceWindowVersions
+    => Set<AttendanceWindowVersion>();
+
+
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
     base.OnModelCreating(modelBuilder);

@@ -50,6 +50,45 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Entities.AttendanceWindowVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<TimeOnly>("CheckInClosesLocalTime")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("CheckInOpensLocalTime")
+                        .HasColumnType("time");
+
+                    b.Property<TimeOnly>("DayAnchorLocalTime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time")
+                        .HasDefaultValue(new TimeOnly(0, 0, 0));
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("EndLocalTime")
+                        .HasColumnType("time");
+
+                    b.Property<int>("GraceMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<TimeOnly>("StartLocalTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceWindowVersions", (string)null);
+                });
+
             modelBuilder.Entity("Attendance.Domain.Entities.Employee", b =>
                 {
                     b.Property<int>("Id")
