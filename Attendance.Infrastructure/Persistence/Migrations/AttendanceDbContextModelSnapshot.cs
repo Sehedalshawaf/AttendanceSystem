@@ -45,6 +45,16 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Key = "UnpaidBreakThresholdHours",
+                            Value = "6"
+                        },
+                        new
+                        {
+                            Key = "UnpaidBreakMinutes",
+                            Value = "60"
+                        },
+                        new
+                        {
                             Key = "HijriAdjustment",
                             Value = "0"
                         });

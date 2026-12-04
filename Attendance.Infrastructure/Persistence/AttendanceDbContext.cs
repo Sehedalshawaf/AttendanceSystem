@@ -36,16 +36,26 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
         typeof(AttendanceDbContext).Assembly);
 
     modelBuilder.Entity<AppSetting>().HasData(
-        new AppSetting
-        {
-            Key = "CompanyTimeZoneId",
-            Value = "Europe/Istanbul"
-        },
-        new AppSetting
-        {
-            Key = "HijriAdjustment",
-            Value = "0"
-        }
-    );
+    new AppSetting
+    {
+        Key = "CompanyTimeZoneId",
+        Value = "Europe/Istanbul"
+    },
+    new AppSetting
+    {
+        Key = "UnpaidBreakThresholdHours",
+        Value = "6"
+    },
+    new AppSetting
+    {
+        Key = "UnpaidBreakMinutes",
+        Value = "60"
+    },
+    new AppSetting
+    {
+        Key = "HijriAdjustment",
+        Value = "0"
+    }
+);
 }
 }
