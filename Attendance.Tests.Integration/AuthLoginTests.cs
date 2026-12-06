@@ -241,8 +241,19 @@ public async Task Me_WithValidToken_ReturnsUserClaims()
 
     var root = json.RootElement;
 
-    Assert.Equal(userId.ToString(), root.GetProperty("userId").GetString());
-    Assert.Equal("Employee", root.GetProperty("role").GetString());
-    Assert.Equal(employeeId.ToString(), root.GetProperty("empId").GetString());
+Assert.Equal("Test", root.GetProperty("firstName").GetString());
+Assert.Equal("Employee", root.GetProperty("lastName").GetString());
+
+Assert.StartsWith(
+    "EMP-",
+    root.GetProperty("code").GetString());
+
+Assert.Equal(
+    8m,
+    root.GetProperty("requiredHoursPerDay").GetDecimal());
+
+Assert.Equal(
+    20,
+    root.GetProperty("vacationBalance").GetInt32());
 }
 }

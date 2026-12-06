@@ -1,5 +1,6 @@
 using Attendance.Application.DTOs;
 using Attendance.Application.Services;
+using Attendance.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,17 +16,21 @@ public class AuthController : ControllerBase
     private readonly LogoutManager _logoutManager;
     private readonly ChangePasswordManager _changePasswordManager;
 
+    private readonly IEmployeeRepository _employeeRepository;
+
 
    public AuthController(
     LoginService loginService,
     RefreshTokenManager refreshTokenManager,
     LogoutManager logoutManager,
-    ChangePasswordManager changePasswordManager)
+    ChangePasswordManager changePasswordManager,
+    IEmployeeRepository employeeRepository)
 {
     _loginService = loginService;
     _refreshTokenManager = refreshTokenManager;
     _logoutManager = logoutManager;
     _changePasswordManager = changePasswordManager;
+    _employeeRepository = employeeRepository;
 }
 
 
@@ -92,19 +97,27 @@ public async Task<IActionResult> ChangePassword(
     return NoContent();
 }
 
-    [Authorize]
-    [HttpGet("/me")]
-    public IActionResult Me()
-    {
-        var userId = User.FindFirst("sub")?.Value;
-        var role = User.FindFirst("role")?.Value;
-        var empId = User.FindFirst("emp_id")?.Value;
+    [Authorize(Roles = "Employee")]
+[HttpGet("/me")]
+public async Task<IActionResult> Me()
+{
+    var empIdClaim = User.FindFirst("emp_id")?.Value;
 
-        return Ok(new
-        {
-            userId,
-            role,
-            empId
-        });
-    }
+    if (!int.TryParse(empIdClaim, out var employeeId))
+        return Unauthorized();
+
+    var employee = await _employeeRepository.GetByIdAsync(employeeId);
+
+    if (employee == null)
+        return NotFound();
+
+    return Ok(new
+    {
+        employee.FirstName,
+        employee.LastName,
+        employee.Code,
+        employee.RequiredHoursPerDay,
+        VacationBalance = employee.AnnualVacationDays
+    });
+}
 }

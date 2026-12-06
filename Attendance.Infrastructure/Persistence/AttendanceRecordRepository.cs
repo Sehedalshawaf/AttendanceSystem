@@ -1,0 +1,70 @@
+using Attendance.Application.Interfaces;
+using Attendance.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Attendance.Infrastructure.Persistence;
+
+public class AttendanceRecordRepository : IAttendanceRecordRepository
+{
+    private readonly AttendanceDbContext _context;
+
+    public AttendanceRecordRepository(AttendanceDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<AttendanceRecord?> GetByEmployeeAndAttendanceDateAsync(
+        int employeeId,
+        DateOnly attendanceDate)
+    {
+        return await _context.AttendanceRecords
+            .AsNoTracking()
+            .FirstOrDefaultAsync(record =>
+                record.EmployeeId == employeeId &&
+                record.AttendanceDate == attendanceDate);
+    }
+
+    
+
+public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
+    int employeeId,
+    DateOnly currentAttendanceDate,
+    DateOnly previousAttendanceDate)
+{
+    return await _context.AttendanceRecords
+        .Where(r =>
+            r.EmployeeId == employeeId &&
+            (r.AttendanceDate == currentAttendanceDate ||
+             r.AttendanceDate == previousAttendanceDate))
+        .OrderBy(r => r.AttendanceDate)
+        .ThenBy(r => r.CheckInAtUtc)
+        .ToListAsync();
+}
+
+
+
+    public async Task<List<AttendanceRecord>> GetByEmployeeAndDateRangeAsync(
+        int employeeId,
+        DateOnly from,
+        DateOnly to)
+    {
+        return await _context.AttendanceRecords
+            .AsNoTracking()
+            .Where(record =>
+                record.EmployeeId == employeeId &&
+                record.AttendanceDate >= from &&
+                record.AttendanceDate <= to)
+            .OrderByDescending(record => record.AttendanceDate)
+            .ToListAsync();
+    }
+
+    public async Task AddAsync(AttendanceRecord record)
+    {
+        await _context.AttendanceRecords.AddAsync(record);
+    }
+
+    public async Task SaveChangesAsync()
+    {
+        await _context.SaveChangesAsync();
+    }
+}

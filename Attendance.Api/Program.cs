@@ -8,6 +8,7 @@ using Attendance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IPasswordHasher, IdentityPasswordHasher>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
@@ -17,11 +18,13 @@ builder.Services.AddScoped<IHolidayRepository, HolidayRepository>();
 builder.Services.AddScoped<IAppSettingRepository, AppSettingRepository>();
 builder.Services.AddScoped<IWorkDayScheduleRepository, WorkDayScheduleRepository>();
 builder.Services.AddScoped<IAttendanceWindowRepository, AttendanceWindowRepository>();
+builder.Services.AddScoped<IAttendanceRecordRepository, AttendanceRecordRepository>();
 builder.Services.AddScoped<IEffectiveConfig>(
     provider => provider.GetRequiredService<AttendanceWindowRepository>());
 builder.Services.AddScoped<WorkDayScheduleService>();
 builder.Services.AddScoped<AttendanceWindowService>();
 builder.Services.AddScoped<CompanyTimeZoneService>();
+builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<HolidayService>();
 builder.Services.AddSingleton<TurkishHolidayGenerator>();

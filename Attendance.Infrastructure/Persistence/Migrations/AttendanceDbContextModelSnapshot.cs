@@ -60,6 +60,40 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Attendance.Domain.Entities.AttendanceRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("AttendanceDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CheckInAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("CheckOutAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId", "AttendanceDate")
+                        .IsUnique();
+
+                    b.ToTable("AttendanceRecords", (string)null);
+                });
+
             modelBuilder.Entity("Attendance.Domain.Entities.AttendanceWindowVersion", b =>
                 {
                     b.Property<int>("Id")
@@ -303,6 +337,17 @@ namespace Attendance.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("WorkDayScheduleVersions", (string)null);
+                });
+
+            modelBuilder.Entity("Attendance.Domain.Entities.AttendanceRecord", b =>
+                {
+                    b.HasOne("Attendance.Domain.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("Attendance.Domain.Entities.Employee", b =>

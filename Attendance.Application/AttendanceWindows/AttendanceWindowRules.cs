@@ -1,4 +1,4 @@
-
+using Attendance.Domain.Entities;
 namespace Attendance.Application.AttendanceWindows;
 
 public static class AttendanceWindowRules
@@ -41,6 +41,29 @@ public static class AttendanceWindowRules
 
         return opens < closes && closes < start && start <= end;
     }
+
+    public static bool IsWithinCheckInWindow(
+    TimeOnly currentLocalTime,
+    AttendanceWindowVersion window)
+{
+    var anchor = Minutes(window.DayAnchorLocalTime);
+
+    var opens = SinceAnchor(
+        window.CheckInOpensLocalTime,
+        anchor);
+
+    var closes = UnwrapAfter(
+        SinceAnchor(window.CheckInClosesLocalTime, anchor),
+        opens,
+        allowEqual: false);
+
+    var current = SinceAnchor(currentLocalTime, anchor);
+
+    if (current < opens)
+        current += MinutesPerDay;
+
+    return current >= opens && current <= closes;
+}
 
     private static int SinceAnchor(TimeOnly time, int anchorMinutes)
     {
