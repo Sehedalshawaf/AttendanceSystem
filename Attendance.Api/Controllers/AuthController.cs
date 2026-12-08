@@ -18,19 +18,26 @@ public class AuthController : ControllerBase
 
     private readonly IEmployeeRepository _employeeRepository;
 
+    private readonly ILeaveBalanceService _leaveBalanceService;
+    private readonly CompanyTimeZoneService _companyTimeZoneService;
+
 
    public AuthController(
     LoginService loginService,
     RefreshTokenManager refreshTokenManager,
     LogoutManager logoutManager,
     ChangePasswordManager changePasswordManager,
-    IEmployeeRepository employeeRepository)
+    IEmployeeRepository employeeRepository,
+    ILeaveBalanceService leaveBalanceService,
+    CompanyTimeZoneService companyTimeZoneService)
 {
     _loginService = loginService;
     _refreshTokenManager = refreshTokenManager;
     _logoutManager = logoutManager;
     _changePasswordManager = changePasswordManager;
     _employeeRepository = employeeRepository;
+    _leaveBalanceService = leaveBalanceService;
+    _companyTimeZoneService = companyTimeZoneService;
 }
 
 
@@ -97,7 +104,7 @@ public async Task<IActionResult> ChangePassword(
     return NoContent();
 }
 
-    [Authorize(Roles = "Employee")]
+[Authorize(Roles = "Employee")]
 [HttpGet("/me")]
 public async Task<IActionResult> Me()
 {
@@ -111,13 +118,19 @@ public async Task<IActionResult> Me()
     if (employee == null)
         return NotFound();
 
+    var companyDate = await _companyTimeZoneService.GetCompanyDateAsync();
+
+    var vacationBalance = await _leaveBalanceService.GetBalanceAsync(
+        employeeId,
+        companyDate.Year);
+
     return Ok(new
     {
         employee.FirstName,
         employee.LastName,
         employee.Code,
         employee.RequiredHoursPerDay,
-        VacationBalance = employee.AnnualVacationDays
+        VacationBalance = vacationBalance
     });
 }
 }

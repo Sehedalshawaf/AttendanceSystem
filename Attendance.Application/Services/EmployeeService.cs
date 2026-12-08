@@ -13,18 +13,25 @@ public class EmployeeService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IAuthTransaction _transaction;
 
+    private readonly ILeaveBalanceService _leaveBalanceService;
+    private readonly CompanyTimeZoneService _companyTimeZoneService;
+
     public EmployeeService(
-        IUserRepository userRepository,
-        IEmployeeRepository employeeRepository,
-        IPasswordHasher passwordHasher,
-IAuthTransaction transaction,
-IRefreshTokenRepository refreshTokenRepository)
+    IUserRepository userRepository,
+    IEmployeeRepository employeeRepository,
+    IPasswordHasher passwordHasher,
+    IAuthTransaction transaction,
+    IRefreshTokenRepository refreshTokenRepository,
+    ILeaveBalanceService leaveBalanceService,
+    CompanyTimeZoneService companyTimeZoneService)
     {
         _userRepository = userRepository;
         _employeeRepository = employeeRepository;
         _passwordHasher = passwordHasher;
         _transaction = transaction;
         _refreshTokenRepository = refreshTokenRepository;
+        _leaveBalanceService = leaveBalanceService;
+        _companyTimeZoneService = companyTimeZoneService;
     }
     public async Task<Employee> CreateEmployeeAsync(CreateEmployeeRequest request)
 {
@@ -60,9 +67,13 @@ IRefreshTokenRepository refreshTokenRepository)
                 await _userRepository.AddAsync(user);
                 await _employeeRepository.AddAsync(employee);
 
-                // TODO(dep-task-14): Add current-year LeaveYearBalance.
-
                 await _userRepository.SaveChangesAsync();
+
+                var companyDate = await _companyTimeZoneService.GetCompanyDateAsync();
+
+                await _leaveBalanceService.EnsureYearRowAsync(
+                    employee.Id,
+                    companyDate.Year);
 
                 createdEmployee = employee;
             });

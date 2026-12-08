@@ -19,6 +19,12 @@ public class AttendanceDbContext : DbContext
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
 
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+
+    public DbSet<LeaveYearBalance> LeaveYearBalances => Set<LeaveYearBalance>();
+
+    public DbSet<LeaveBalanceAudit> LeaveBalanceAudits => Set<LeaveBalanceAudit>();
+
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
     public DbSet<WorkDayScheduleVersion> WorkDayScheduleVersions
     => Set<WorkDayScheduleVersion>();

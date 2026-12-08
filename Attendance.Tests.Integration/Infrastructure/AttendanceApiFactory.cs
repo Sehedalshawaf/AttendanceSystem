@@ -17,7 +17,8 @@ public class AttendanceApiFactory : WebApplicationFactory<Program>, IAsyncLifeti
     private readonly MsSqlContainer _sqlContainer =
         new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
             .Build();
-    public FakeTimeProvider FakeTimeProvider { get; } = new();
+    public FakeTimeProvider FakeTimeProvider { get; } =
+       new(new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.Zero));
     public HttpClient CreateTestClient()
 {
     return CreateClient();

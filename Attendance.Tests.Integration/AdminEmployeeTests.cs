@@ -88,8 +88,23 @@ public async Task CreateEmployee_AsAdmin_ReturnsGeneratedCode()
         await response.Content.ReadAsStreamAsync());
 
     var code = json.RootElement.GetProperty("code").GetString();
+    var employeeId = json.RootElement.GetProperty("id").GetInt32();
 
     Assert.Matches(@"^EMP-\d{4,}$", code!);
+    using (var scope = _factory.CreateDbContextScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<AttendanceDbContext>();
+
+    var balance = await db.LeaveYearBalances
+        .SingleOrDefaultAsync(b => b.EmployeeId == employeeId);
+
+    Assert.NotNull(balance);
+
+    Assert.Equal(20, balance.Entitlement);
+    Assert.Equal(0, balance.CarriedIn);
+    Assert.Equal(0, balance.ManualAdjustment);
+}
 }
 [Fact]
 public async Task GetEmployees_AsAdmin_ReturnsPaginatedList()
