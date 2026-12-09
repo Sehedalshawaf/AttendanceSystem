@@ -9,16 +9,27 @@ public interface IAttendanceRecordRepository
         DateOnly attendanceDate);
 
     Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
-    int employeeId,
-    DateOnly currentAttendanceDate,
-    DateOnly previousAttendanceDate);
+        int employeeId,
+        DateOnly currentAttendanceDate,
+        DateOnly previousAttendanceDate);
 
     Task<List<AttendanceRecord>> GetByEmployeeAndDateRangeAsync(
         int employeeId,
         DateOnly from,
         DateOnly to);
 
+    Task<bool> EmployeeExistsAsync(int employeeId);
+
+    Task<AttendanceRecord?> GetByIdForUpdateAsync(int id);
+
+    Task<List<AttendanceRecord>> GetAdminRecordsAsync(
+        int? employeeId,
+        DateOnly? from,
+        DateOnly? to);
+
     Task AddAsync(AttendanceRecord record);
+
+    Task AddAuditAsync(AttendanceRecordAudit audit);
 
     Task SaveChangesAsync();
 }

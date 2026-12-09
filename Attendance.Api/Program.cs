@@ -28,6 +28,7 @@ builder.Services.AddScoped<WorkDayScheduleService>();
 builder.Services.AddScoped<AttendanceWindowService>();
 builder.Services.AddScoped<CompanyTimeZoneService>();
 builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddScoped<AdminAttendanceService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<HolidayService>();
 builder.Services.AddScoped<ILeaveBalanceService, LeaveBalanceService>();

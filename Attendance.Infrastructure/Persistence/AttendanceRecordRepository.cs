@@ -58,6 +58,48 @@ public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
             .ToListAsync();
     }
 
+    public Task<bool> EmployeeExistsAsync(int employeeId)
+    {
+        return _context.Employees
+            .IgnoreQueryFilters()
+            .AnyAsync(employee => employee.Id == employeeId);
+    }
+
+    public async Task<AttendanceRecord?> GetByIdForUpdateAsync(int id)
+    {
+        return await _context.AttendanceRecords
+            .FirstOrDefaultAsync(record => record.Id == id);
+    }
+
+    public async Task<List<AttendanceRecord>> GetAdminRecordsAsync(
+        int? employeeId,
+        DateOnly? from,
+        DateOnly? to)
+    {
+        var query = _context.AttendanceRecords
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (employeeId.HasValue)
+            query = query.Where(record => record.EmployeeId == employeeId.Value);
+
+        if (from.HasValue)
+            query = query.Where(record => record.AttendanceDate >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(record => record.AttendanceDate <= to.Value);
+
+        return await query
+            .OrderByDescending(record => record.AttendanceDate)
+            .ThenBy(record => record.EmployeeId)
+            .ToListAsync();
+    }
+
+    public async Task AddAuditAsync(AttendanceRecordAudit audit)
+    {
+        await _context.AttendanceRecordAudits.AddAsync(audit);
+    }
+
     public async Task AddAsync(AttendanceRecord record)
     {
         await _context.AttendanceRecords.AddAsync(record);

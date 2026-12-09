@@ -26,6 +26,9 @@ public class AttendanceDbContext : DbContext
     public DbSet<LeaveBalanceAudit> LeaveBalanceAudits => Set<LeaveBalanceAudit>();
 
     public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+
+    public DbSet<AttendanceRecordAudit> AttendanceRecordAudits
+        => Set<AttendanceRecordAudit>();
     public DbSet<WorkDayScheduleVersion> WorkDayScheduleVersions
     => Set<WorkDayScheduleVersion>();
 
