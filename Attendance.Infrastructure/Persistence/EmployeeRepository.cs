@@ -106,4 +106,25 @@ public Task ReactivateAsync(Employee employee)
     _context.Employees.Update(employee);
     return Task.CompletedTask;
 }
+
+public async Task<List<Employee>> GetForAttendanceReportAsync(
+    List<int>? employeeIds)
+{
+    var query = _context.Employees
+        .IgnoreQueryFilters()
+        .AsNoTracking();
+
+    if (employeeIds is null || employeeIds.Count == 0)
+    {
+        query = query.Where(e => e.IsActive);
+    }
+    else
+    {
+        query = query.Where(e => employeeIds.Contains(e.Id));
+    }
+
+    return await query
+        .OrderBy(e => e.Code)
+        .ToListAsync();
+}
 }

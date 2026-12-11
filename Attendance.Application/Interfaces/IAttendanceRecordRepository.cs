@@ -32,4 +32,9 @@ public interface IAttendanceRecordRepository
     Task AddAuditAsync(AttendanceRecordAudit audit);
 
     Task SaveChangesAsync();
+
+    Task<List<AttendanceRecord>> GetForAttendanceReportAsync(
+    List<int> employeeIds,
+    DateOnly from,
+    DateOnly to);
 }

@@ -15,4 +15,8 @@ public interface IHolidayRepository
     Task<List<Holiday>> GetGeneratedByYearAsync(int year);
     Task DeleteRangeAsync(IEnumerable<Holiday> holidays);
     Task SaveChangesAsync();
+
+    Task<List<Holiday>> GetForAttendanceReportAsync(
+    DateOnly from,
+    DateOnly to);
 }

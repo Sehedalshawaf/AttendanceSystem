@@ -18,4 +18,7 @@ public interface IEmployeeRepository
     Task UpdateAsync(Employee employee);
     Task DeactivateAsync(Employee employee);
     Task ReactivateAsync(Employee employee);
+
+    Task<List<Employee>> GetForAttendanceReportAsync(
+    List<int>? employeeIds);
 }

@@ -82,4 +82,18 @@ public class HolidayRepository : IHolidayRepository
     {
         await _context.SaveChangesAsync();
     }
+
+    public async Task<List<Holiday>> GetForAttendanceReportAsync(
+    DateOnly from,
+    DateOnly to)
+{
+    var startDate = from.ToDateTime(TimeOnly.MinValue);
+    var endDate = to.ToDateTime(TimeOnly.MaxValue);
+
+    return await _context.Holidays
+        .AsNoTracking()
+        .Where(h => h.Date >= startDate && h.Date <= endDate)
+        .OrderBy(h => h.Date)
+        .ToListAsync();
+}
 }

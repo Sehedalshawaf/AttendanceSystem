@@ -109,4 +109,20 @@ public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
     {
         await _context.SaveChangesAsync();
     }
+
+    public async Task<List<AttendanceRecord>> GetForAttendanceReportAsync(
+    List<int> employeeIds,
+    DateOnly from,
+    DateOnly to)
+{
+    return await _context.AttendanceRecords
+        .AsNoTracking()
+        .Where(r =>
+            employeeIds.Contains(r.EmployeeId) &&
+            r.AttendanceDate >= from &&
+            r.AttendanceDate <= to)
+        .OrderBy(r => r.AttendanceDate)
+        .ThenBy(r => r.EmployeeId)
+        .ToListAsync();
+}
 }

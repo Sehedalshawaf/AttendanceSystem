@@ -120,4 +120,20 @@ public class LeaveBalanceRepository : ILeaveBalanceRepository
     {
         await _context.SaveChangesAsync();
     }
+
+    public async Task<List<LeaveRequest>> GetApprovedLeavesForReportAsync(
+    List<int> employeeIds,
+    DateOnly from,
+    DateOnly to)
+{
+    return await _context.LeaveRequests
+        .AsNoTracking()
+        .Where(r =>
+            employeeIds.Contains(r.EmployeeId) &&
+            r.Status == LeaveStatus.Approved &&
+            r.StartDate <= to &&
+            r.EndDate >= from)
+        .OrderBy(r => r.StartDate)
+        .ToListAsync();
+}
 }

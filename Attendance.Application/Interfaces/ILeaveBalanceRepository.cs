@@ -41,4 +41,9 @@ public interface ILeaveBalanceRepository
 
     // Save changes
     Task SaveChangesAsync();
+
+    Task<List<LeaveRequest>> GetApprovedLeavesForReportAsync(
+    List<int> employeeIds,
+    DateOnly from,
+    DateOnly to);
 }
