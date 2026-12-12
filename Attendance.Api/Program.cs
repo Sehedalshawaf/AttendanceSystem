@@ -31,6 +31,7 @@ builder.Services.AddScoped<CompanyTimeZoneService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddScoped<AdminAttendanceService>();
 builder.Services.AddScoped<AttendanceReportService>();
+builder.Services.AddScoped<OvertimeReportService>();
 builder.Services.AddScoped<MissingAttendanceReportService>();
 builder.Services.AddScoped<EmployeeService>();
 builder.Services.AddScoped<HolidayService>();
