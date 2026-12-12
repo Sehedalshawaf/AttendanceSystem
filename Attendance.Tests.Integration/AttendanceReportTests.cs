@@ -225,6 +225,110 @@ public class AttendanceReportTests : IClassFixture<AttendanceApiFactory>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
+        // Task 18 - Missing Attendance Report
+var missingResponse = await client.GetAsync(
+    $"/admin/reports/missing?employeeIds={employee1Id},{employee2Id}&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+
+Assert.Equal(HttpStatusCode.OK, missingResponse.StatusCode);
+
+using var missingDocument = JsonDocument.Parse(
+    await missingResponse.Content.ReadAsStringAsync());
+
+var missingRows = missingDocument.RootElement
+    .GetProperty("rows");
+
+// Employee 1 - Kayıt olmayan gün: NoCheckIn
+var noCheckIn = missingRows.EnumerateArray().Single(row =>
+    row.GetProperty("date").GetString() == "2026-06-02" &&
+    row.GetProperty("employeeCode").GetString()!.StartsWith("EMP-R1"));
+
+Assert.Equal(
+    "NoCheckIn",
+    noCheckIn.GetProperty("reason").GetString());
+
+// Employee 2 - Çıkış kaydı olmayan gün: MissingCheckOut
+var missingCheckoutRow = missingRows.EnumerateArray().Single(row =>
+    row.GetProperty("date").GetString() == "2026-06-02" &&
+    row.GetProperty("employeeCode").GetString()!.StartsWith("EMP-R2"));
+
+    Assert.Equal(
+    "MissingCheckOut",
+    missingCheckoutRow.GetProperty("reason").GetString());
+
+// Tam gün tatil rapora dahil edilmemeli
+Assert.DoesNotContain(
+    missingRows.EnumerateArray(),
+    row => row.GetProperty("date").GetString() == "2026-06-03");
+
+// Yarım gün tatil, IsHolidayFull olmadığı için dahil edilmeli
+Assert.Contains(
+    missingRows.EnumerateArray(),
+    row => row.GetProperty("date").GetString() == "2026-06-04");
+
+// Onaylanmış izin rapora dahil edilmemeli
+Assert.DoesNotContain(
+    missingRows.EnumerateArray(),
+    row => row.GetProperty("date").GetString() == "2026-06-05" &&
+           row.GetProperty("employeeCode").GetString()!.StartsWith("EMP-R1"));
+
+// Çalışma günü olmayan Cumartesi rapora dahil edilmemeli
+Assert.DoesNotContain(
+    missingRows.EnumerateArray(),
+    row => row.GetProperty("date").GetString() == "2026-06-06");
+
+    // employeeIds boş gönderildiğinde tüm aktif çalışanlar gelmeli
+var missingAllActiveResponse = await client.GetAsync(
+    $"/admin/reports/missing?employeeIds=&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
+
+Assert.Equal(
+    HttpStatusCode.OK,
+    missingAllActiveResponse.StatusCode);
+
+using var missingAllActiveDocument = JsonDocument.Parse(
+    await missingAllActiveResponse.Content.ReadAsStringAsync());
+
+var missingAllActiveRows = missingAllActiveDocument.RootElement
+    .GetProperty("rows");
+
+Assert.Contains(
+    missingAllActiveRows.EnumerateArray(),
+    row => row.GetProperty("employeeCode").GetString()!
+        .StartsWith($"EMP-R1{suffix}"));
+
+Assert.Contains(
+    missingAllActiveRows.EnumerateArray(),
+    row => row.GetProperty("employeeCode").GetString()!
+        .StartsWith($"EMP-R2{suffix}"));
+
+Assert.DoesNotContain(
+    missingAllActiveRows.EnumerateArray(),
+    row => row.GetProperty("employeeCode").GetString()!
+        .StartsWith($"EMP-R3{suffix}"));
+
+// Başlangıç tarihi bitiş tarihinden sonra
+var missingReversedDateResponse = await client.GetAsync(
+    "/admin/reports/missing?from=2026-06-10&to=2026-06-01");
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    missingReversedDateResponse.StatusCode);
+
+// 366 günü aşan tarih aralığı
+var missingOverLimitResponse = await client.GetAsync(
+    "/admin/reports/missing?from=2025-01-01&to=2026-01-02");
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    missingOverLimitResponse.StatusCode);
+
+// Geçersiz çalışan ID
+var missingInvalidEmployeeResponse = await client.GetAsync(
+    "/admin/reports/missing?employeeIds=0&from=2026-06-01&to=2026-06-10");
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    missingInvalidEmployeeResponse.StatusCode);
+
         var response = await client.GetAsync(
             $"/admin/reports/attendance?employeeIds={employee1Id},{employee2Id}&from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}");
 
