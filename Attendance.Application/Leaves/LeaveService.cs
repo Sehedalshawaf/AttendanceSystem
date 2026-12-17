@@ -2,6 +2,7 @@
 using Attendance.Application.Interfaces;
 using Attendance.Domain.Entities;
 using Attendance.Domain.Enums;
+using Attendance.Application.Exceptions;
 
 namespace Attendance.Application.Leaves;
 
@@ -37,6 +38,23 @@ public sealed class LeaveService
         return requests.Select(ToResponse).ToList();
     }
 
+    public async Task<(IReadOnlyList<LeaveResponse> Items, int Total)> ListAdminPagedAsync(
+    LeaveStatus? status,
+    int? employeeId,
+    int page,
+    int pageSize)
+{
+    var (items, total) = await _repository.GetAdminLeaveRequestsPagedAsync(
+        status,
+        employeeId,
+        page,
+        pageSize);
+
+    var result = items.Select(ToResponse).ToList();
+
+    return (result, total);
+}
+
     public async Task<LeaveOperationResult> CreateAsync(
         int employeeId,
         CreateLeaveRequest input)
@@ -45,7 +63,9 @@ public sealed class LeaveService
         var end = input.EndDate!.Value;
 
         if (start > end)
-            return Error(400, "leave.invalid-range");
+    throw new BusinessException(
+        "leave.invalid-range",
+        "İzin başlangıç tarihi bitiş tarihinden sonra olamaz.");
 
         var hasOverlap = await _repository.HasApprovedLeaveOverlapAsync(
             employeeId,
@@ -53,7 +73,9 @@ public sealed class LeaveService
             end);
 
         if (hasOverlap)
-            return Error(409, "leave.overlap");
+    throw new BusinessException(
+        "leave.overlap",
+        "Seçilen tarihlerde onaylanmış başka bir izin kaydı bulunuyor.");
 
         var request = new LeaveRequest
         {
@@ -82,7 +104,9 @@ public sealed class LeaveService
             return null;
 
         if (request.Status != LeaveStatus.Pending)
-            return Error(409, "leave.invalid-state");
+    throw new BusinessException(
+        "leave.invalid-state",
+        "Yalnızca bekleyen izin talepleri iptal edilebilir.");
 
         request.Status = LeaveStatus.Cancelled;
 
@@ -102,7 +126,9 @@ public sealed class LeaveService
             return null;
 
         if (request.Status != LeaveStatus.Pending)
-            return Error(409, "leave.invalid-state");
+    throw new BusinessException(
+        "leave.invalid-state",
+        "Yalnızca bekleyen izin talepleri hakkında karar verilebilir.");
 
         if (approve)
         {
@@ -113,7 +139,9 @@ public sealed class LeaveService
                 request.Id);
 
             if (hasOverlap)
-                return Error(409, "leave.overlap");
+    throw new BusinessException(
+        "leave.overlap",
+        "Seçilen tarihlerde onaylanmış başka bir izin kaydı bulunuyor.");
         }
 
         if (approve && request.Type == LeaveType.Vacation)
@@ -137,7 +165,9 @@ public sealed class LeaveService
                         request);
 
                 if (prospectiveBalance < 0)
-                    return Error(409, "leave.exceeds-balance");
+    throw new BusinessException(
+        "leave.exceeds-balance",
+        "Yıllık izin bakiyesi talep edilen izin için yeterli değil.");
             }
         }
 
@@ -153,10 +183,7 @@ public sealed class LeaveService
         return new(ToResponse(request), 200);
     }
 
-    private static LeaveOperationResult Error(int status, string code)
-    {
-        return new(null, status, code);
-    }
+
 
     public static LeaveResponse ToResponse(LeaveRequest request)
     {

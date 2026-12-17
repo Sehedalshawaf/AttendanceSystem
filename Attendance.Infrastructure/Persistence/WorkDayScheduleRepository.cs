@@ -23,6 +23,26 @@ public class WorkDayScheduleRepository : IWorkDayScheduleRepository
             .ToListAsync();
     }
 
+
+public async Task<(List<WorkDayScheduleVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize)
+{
+    var query = _context.WorkDayScheduleVersions
+        .AsNoTracking()
+        .Include(v => v.Days)
+        .OrderByDescending(v => v.EffectiveFrom);
+
+    var totalCount = await query.CountAsync();
+
+    var items = await query
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, totalCount);
+}
+
+
     public async Task<WorkDayScheduleVersion?> GetEffectiveScheduleAsync(
         DateOnly date)
     {

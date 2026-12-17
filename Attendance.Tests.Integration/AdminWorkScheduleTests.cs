@@ -87,8 +87,8 @@ public class AdminWorkScheduleTests : IClassFixture<AttendanceApiFactory>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", login.AccessToken);
             // Henüz takvim oluşturulmamışken GET kontrolü.
-var emptyHistoryResponse = await client.GetAsync(
-    "/admin/work-schedule");
+        var emptyHistoryResponse = await client.GetAsync(
+    "/admin/work-schedule?page=1&pageSize=10");
 
 Assert.Equal(
     HttpStatusCode.OK,
@@ -104,7 +104,32 @@ using (var emptyJson = JsonDocument.Parse(
         emptyRoot.GetProperty("current").ValueKind);
 
     Assert.Empty(
-        emptyRoot.GetProperty("history").EnumerateArray());
+        emptyRoot.GetProperty("items").EnumerateArray());
+
+    Assert.Equal(1, emptyRoot.GetProperty("page").GetInt32());
+    Assert.Equal(10, emptyRoot.GetProperty("pageSize").GetInt32());
+    Assert.Equal(0, emptyRoot.GetProperty("total").GetInt32());
+}
+
+Assert.Equal(
+    HttpStatusCode.OK,
+    emptyHistoryResponse.StatusCode);
+
+using (var emptyJson = JsonDocument.Parse(
+    await emptyHistoryResponse.Content.ReadAsStringAsync()))
+{
+    var emptyRoot = emptyJson.RootElement;
+
+    Assert.Equal(
+        JsonValueKind.Null,
+        emptyRoot.GetProperty("current").ValueKind);
+
+    Assert.Empty(
+    emptyRoot.GetProperty("items").EnumerateArray());
+
+Assert.Equal(1, emptyRoot.GetProperty("page").GetInt32());
+Assert.Equal(10, emptyRoot.GetProperty("pageSize").GetInt32());
+Assert.Equal(0, emptyRoot.GetProperty("total").GetInt32());
 }
 
         // V1 oluştur: 1 Ocak 2026.
@@ -154,6 +179,18 @@ var duplicateResponse = await client.PostAsJsonAsync(
     });
 
 Assert.Equal(HttpStatusCode.Conflict, duplicateResponse.StatusCode);
+
+using (var duplicateJson = JsonDocument.Parse(
+    await duplicateResponse.Content.ReadAsStringAsync()))
+{
+    Assert.Equal(
+        "work-schedule.duplicate",
+        duplicateJson.RootElement.GetProperty("code").GetString());
+    Assert.Equal(
+        "urn:attendance:error:work-schedule.duplicate",
+        duplicateJson.RootElement.GetProperty("type").GetString());
+}
+
 // Invalid day count check:
 var invalidDaysResponse = await client.PostAsJsonAsync(
     "/admin/work-schedule",
@@ -164,6 +201,41 @@ var invalidDaysResponse = await client.PostAsJsonAsync(
     });
 
 Assert.Equal(HttpStatusCode.BadRequest, invalidDaysResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    invalidDaysResponse.Content.Headers.ContentType?.MediaType);
+
+using var invalidDaysJson = JsonDocument.Parse(
+    await invalidDaysResponse.Content.ReadAsStringAsync());
+
+Assert.True(
+    invalidDaysJson.RootElement.TryGetProperty("errors", out _));
+
+    // Missing EffectiveFrom validation check:
+var missingDateResponse = await client.PostAsJsonAsync(
+    "/admin/work-schedule",
+    new WorkDayScheduleRequest
+    {
+        Days = new List<bool>
+        {
+            true, true, true, true, true, false, false
+        }
+    });
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    missingDateResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    missingDateResponse.Content.Headers.ContentType?.MediaType);
+
+using var missingDateJson = JsonDocument.Parse(
+    await missingDateResponse.Content.ReadAsStringAsync());
+
+Assert.True(
+    missingDateJson.RootElement.TryGetProperty("errors", out _));
 
         // Effective schedule helper kontrolü.
         using (var scope = _factory.CreateDbContextScope())
@@ -189,36 +261,56 @@ Assert.Equal(HttpStatusCode.BadRequest, invalidDaysResponse.StatusCode);
                 scheduleForJuly.EffectiveFrom);
         }
 
-        // History endpoint ve current kontrolü.
-        var historyResponse = await client.GetAsync(
-            "/admin/work-schedule");
+        // History endpoint ve pagination kontrolü.
+var historyResponse = await client.GetAsync(
+    "/admin/work-schedule?page=1&pageSize=1");
 
-        Assert.Equal(HttpStatusCode.OK, historyResponse.StatusCode);
+Assert.Equal(HttpStatusCode.OK, historyResponse.StatusCode);
 
-        using var json = JsonDocument.Parse(
-            await historyResponse.Content.ReadAsStringAsync());
+using var json = JsonDocument.Parse(
+    await historyResponse.Content.ReadAsStringAsync());
 
-        var root = json.RootElement;
+var root = json.RootElement;
 
-        var current = root.GetProperty("current");
+var current = root.GetProperty("current");
 
-        Assert.Equal(
-            "2026-06-01",
-            current.GetProperty("effectiveFrom").GetString());
+Assert.Equal(
+    "2026-06-01",
+    current.GetProperty("effectiveFrom").GetString());
 
-        var history = root.GetProperty("history");
+Assert.Equal(1, root.GetProperty("page").GetInt32());
+Assert.Equal(1, root.GetProperty("pageSize").GetInt32());
+Assert.Equal(2, root.GetProperty("total").GetInt32());
 
-        Assert.Equal(2, history.GetArrayLength());
+var items = root.GetProperty("items");
 
-        Assert.Contains(
-            history.EnumerateArray(),
-            item => item.GetProperty("effectiveFrom").GetString()
-                == "2026-01-01");
+Assert.Single(items.EnumerateArray());
 
-        Assert.Contains(
-            history.EnumerateArray(),
-            item => item.GetProperty("effectiveFrom").GetString()
-                == "2026-06-01");
+Assert.Equal(
+    "2026-06-01",
+    items[0].GetProperty("effectiveFrom").GetString());
+
+// İkinci sayfa kontrolü.
+var secondPageResponse = await client.GetAsync(
+    "/admin/work-schedule?page=2&pageSize=1");
+
+Assert.Equal(HttpStatusCode.OK, secondPageResponse.StatusCode);
+
+using var secondPageJson = JsonDocument.Parse(
+    await secondPageResponse.Content.ReadAsStringAsync());
+
+var secondPageRoot = secondPageJson.RootElement;
+var secondPageItems = secondPageRoot.GetProperty("items");
+
+Assert.Equal(2, secondPageRoot.GetProperty("page").GetInt32());
+Assert.Equal(1, secondPageRoot.GetProperty("pageSize").GetInt32());
+Assert.Equal(2, secondPageRoot.GetProperty("total").GetInt32());
+
+Assert.Single(secondPageItems.EnumerateArray());
+
+Assert.Equal(
+    "2026-01-01",
+    secondPageItems[0].GetProperty("effectiveFrom").GetString());
     }
     [Fact]
 public async Task Employee_CannotAccessAdminWorkSchedule()

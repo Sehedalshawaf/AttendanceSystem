@@ -104,16 +104,25 @@ public class AdminSettingsTests : IClassFixture<AttendanceApiFactory>
         using var client =
             await CreateAuthenticatedClientAsync(UserRole.Admin);
 
-        // GET: Dört varsayılan ayarı kontrol et.
-        var getResponse = await client.GetAsync("/admin/settings");
+
+        // GET: Pagination ve dört varsayılan ayarı kontrol et.
+        var getResponse = await client.GetAsync(
+            "/admin/settings?page=1&pageSize=10");
 
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 
         using (var json = JsonDocument.Parse(
             await getResponse.Content.ReadAsStringAsync()))
         {
-            var settings = json.RootElement;
+            var root = json.RootElement;
 
+            Assert.Equal(1, root.GetProperty("page").GetInt32());
+            Assert.Equal(10, root.GetProperty("pageSize").GetInt32());
+            Assert.Equal(4, root.GetProperty("total").GetInt32());
+
+            var settings = root.GetProperty("items");
+
+            Assert.Equal(JsonValueKind.Array, settings.ValueKind);
             Assert.Equal(4, settings.GetArrayLength());
 
             Assert.Contains(settings.EnumerateArray(), item =>
@@ -132,6 +141,39 @@ public class AdminSettingsTests : IClassFixture<AttendanceApiFactory>
                 item.GetProperty("key").GetString() == "HijriAdjustment" &&
                 item.GetProperty("value").GetString() == "0");
         }
+        // pageSize üst sınırının 100 olduğunu kontrol et.
+var maxPageSizeResponse = await client.GetAsync(
+    "/admin/settings?page=1&pageSize=500");
+
+Assert.Equal(HttpStatusCode.OK, maxPageSizeResponse.StatusCode);
+
+using (var maxPageSizeJson = JsonDocument.Parse(
+    await maxPageSizeResponse.Content.ReadAsStringAsync()))
+{
+    var root = maxPageSizeJson.RootElement;
+
+    Assert.Equal(1, root.GetProperty("page").GetInt32());
+    Assert.Equal(100, root.GetProperty("pageSize").GetInt32());
+    Assert.Equal(4, root.GetProperty("total").GetInt32());
+}
+
+        // İkinci sayfada kayıt bulunmadığını kontrol et.
+        var secondPageResponse = await client.GetAsync(
+            "/admin/settings?page=2&pageSize=2");
+
+        Assert.Equal(HttpStatusCode.OK, secondPageResponse.StatusCode);
+
+        using (var secondPageJson = JsonDocument.Parse(
+            await secondPageResponse.Content.ReadAsStringAsync()))
+        {
+            var root = secondPageJson.RootElement;
+
+            Assert.Equal(2, root.GetProperty("page").GetInt32());
+            Assert.Equal(2, root.GetProperty("pageSize").GetInt32());
+            Assert.Equal(4, root.GetProperty("total").GetInt32());
+            Assert.Equal(2, root.GetProperty("items").GetArrayLength());
+        }
+
 
         // Geçerli timezone güncellemesi.
         var timezoneResponse = await client.PatchAsJsonAsync(
@@ -204,7 +246,7 @@ Assert.Equal(HttpStatusCode.BadRequest, invalidThresholdResponse.StatusCode);
         await client.PatchAsJsonAsync(
             "/admin/settings",
             new { key = "HijriAdjustment", value = "0" });
-        
+
         await client.PatchAsJsonAsync(
     "/admin/settings",
     new { key = "CompanyTimeZoneId", value = "Europe/Istanbul" });

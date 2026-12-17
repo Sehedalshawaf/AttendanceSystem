@@ -39,7 +39,10 @@ public class AttendanceController : ControllerBase
         if (cacheKey != null &&
             _cache.TryGetValue(cacheKey, out CachedCheckIn? cached))
         {
-            return StatusCode(cached!.StatusCode, cached.Body);
+            if (cached!.Body is ProblemDetails problem)
+                return CreateProblemResult(problem);
+
+            return StatusCode(cached.StatusCode, cached.Body);
         }
 
         var result = await _attendanceService.CheckInAsync(employeeId);
@@ -50,12 +53,18 @@ public class AttendanceController : ControllerBase
         if (result.ErrorCode == "check-in.outside-window")
         {
             statusCode = StatusCodes.Status422UnprocessableEntity;
-            responseBody = new { code = result.ErrorCode };
+            responseBody = CreateProblemDetails(
+                result.ErrorCode,
+                statusCode,
+                "Check-in is outside the allowed attendance window.");
         }
         else if (result.ErrorCode == "check-in.duplicate")
         {
             statusCode = StatusCodes.Status409Conflict;
-            responseBody = new { code = result.ErrorCode };
+            responseBody = CreateProblemDetails(
+                result.ErrorCode,
+                statusCode,
+                "A check-in record already exists for this attendance day.");
         }
         else
         {
@@ -71,9 +80,11 @@ public class AttendanceController : ControllerBase
                 TimeSpan.FromMinutes(5));
         }
 
+        if (responseBody is ProblemDetails problemDetails)
+            return CreateProblemResult(problemDetails);
+
         return StatusCode(statusCode, responseBody);
     }
-
 
     [HttpPost("check-out")]
     public async Task<IActionResult> CheckOut()
@@ -87,15 +98,15 @@ public class AttendanceController : ControllerBase
 
         if (result.ErrorCode == "check-out.no-check-in")
         {
-            return Conflict(new
-            {
-                code = result.ErrorCode
-            });
+            return CreateProblemResult(
+                CreateProblemDetails(
+                    result.ErrorCode,
+                    StatusCodes.Status409Conflict,
+                    "No open check-in record was found."));
         }
 
         return Ok(result.Record);
     }
-
 
     [HttpGet("attendance")]
     public async Task<IActionResult> GetAttendance(
@@ -109,10 +120,11 @@ public class AttendanceController : ControllerBase
 
         if (from > to)
         {
-            return BadRequest(new
-            {
-                code = "attendance.invalid-date-range"
-            });
+            return CreateProblemResult(
+                CreateProblemDetails(
+                    "attendance.invalid-date-range",
+                    StatusCodes.Status400BadRequest,
+                    "The start date cannot be later than the end date."));
         }
 
         var records = await _attendanceService.GetAttendanceAsync(
@@ -123,7 +135,32 @@ public class AttendanceController : ControllerBase
         return Ok(records);
     }
 
+    private static ProblemDetails CreateProblemDetails(
+        string code,
+        int statusCode,
+        string detail)
+    {
+        var problem = new ProblemDetails
+        {
+            Type = $"urn:attendance:error:{code}",
+            Title = "Request failed",
+            Status = statusCode,
+            Detail = detail
+        };
 
+        problem.Extensions["code"] = code;
+
+        return problem;
+    }
+
+    private ObjectResult CreateProblemResult(ProblemDetails problem)
+    {
+        return new ObjectResult(problem)
+        {
+            StatusCode = problem.Status,
+            ContentTypes = { "application/problem+json" }
+        };
+    }
 
     private sealed record CachedCheckIn(
         int StatusCode,

@@ -6,6 +6,12 @@ namespace Attendance.Application.Interfaces;
 public interface IHolidayRepository
 {
     Task<List<Holiday>> GetByYearAsync(int year);
+
+    Task<(List<Holiday> Items, int Total)> GetByYearPagedAsync(
+        int year,
+        int page,
+        int pageSize);
+
     Task<Holiday?> GetByIdAsync(int id);
     Task AddAsync(Holiday holiday);
     Task AddRangeAsync(IEnumerable<Holiday> holidays);

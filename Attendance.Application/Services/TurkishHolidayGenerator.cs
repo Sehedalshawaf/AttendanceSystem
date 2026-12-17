@@ -1,3 +1,4 @@
+using Attendance.Application.Exceptions;
 using System.Globalization;
 
 namespace Attendance.Application.Services;
@@ -96,8 +97,9 @@ public class TurkishHolidayGenerator
                 ", ",
                 duplicateDates.Select(d => d.ToString("yyyy-MM-dd")));
 
-            throw new InvalidOperationException(
-                $"Duplicate holiday dates generated: {dates}");
+            throw new BusinessException(
+    "holiday.date-conflict",
+    $"Duplicate holiday dates generated: {dates}");
         }
 
         return holidays

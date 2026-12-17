@@ -20,9 +20,16 @@ public class WorkDayScheduleDayResponse
     public bool IsWorkDay { get; set; }
 }
 
+
 public class WorkDayScheduleHistoryResponse
 {
     public WorkDayScheduleResponse? Current { get; set; }
 
-    public List<WorkDayScheduleResponse> History { get; set; } = new();
+    public List<WorkDayScheduleResponse> Items { get; set; } = new();
+
+    public int Page { get; set; }
+
+    public int PageSize { get; set; }
+
+    public int Total { get; set; }
 }

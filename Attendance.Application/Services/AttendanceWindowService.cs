@@ -1,6 +1,7 @@
 
 using Attendance.Application.AttendanceWindows;
 using Attendance.Application.Interfaces;
+using Attendance.Application.Exceptions;
 using Attendance.Domain.Entities;
 
 namespace Attendance.Application.Services;
@@ -20,6 +21,14 @@ public class AttendanceWindowService
         return _repository.GetAllAsync();
     }
 
+
+public Task<(List<AttendanceWindowVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize)
+{
+    return _repository.GetPagedAsync(page, pageSize);
+}
+
+
     public Task<AttendanceWindowVersion?> GetEffectiveWindowAsync(
         DateOnly date)
     {
@@ -36,13 +45,17 @@ public class AttendanceWindowService
         version.EndLocalTime,
         version.GraceMinutes))
     {
-        throw new ArgumentException("Attendance window saatleri veya GraceMinutes geçersiz.");
+        throw new BusinessException(
+            "attendance-window.invalid",
+            "Attendance window saatleri veya GraceMinutes geçersiz.");
     }
 
     var existing = await _repository.GetByEffectiveFromAsync(version.EffectiveFrom);
 
     if (existing is not null)
-        throw new InvalidOperationException("Bu EffectiveFrom tarihi için zaten bir kayıt var.");
+        throw new BusinessException(
+            "attendance-window.duplicate",
+            "Bu EffectiveFrom tarihi için zaten bir kayıt var.");
 
     await _repository.AddAsync(version);
     await _repository.SaveChangesAsync();

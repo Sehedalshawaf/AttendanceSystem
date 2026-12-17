@@ -73,10 +73,35 @@ public class AttendanceWindowIntegrationTests
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", login.AccessToken);
 
-        var getResponse = await client.GetAsync(
-            "/admin/attendance-window");
 
-        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+var getResponse = await client.GetAsync(
+    "/admin/attendance-window?page=1&pageSize=10");
+
+Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+using (var json = System.Text.Json.JsonDocument.Parse(
+    await getResponse.Content.ReadAsStringAsync()))
+{
+    var root = json.RootElement;
+
+    Assert.Equal(1, root.GetProperty("page").GetInt32());
+    Assert.Equal(10, root.GetProperty("pageSize").GetInt32());
+
+    Assert.True(root.GetProperty("total").GetInt32() >= 0);
+
+    var items = root.GetProperty("items");
+
+    Assert.Equal(
+        System.Text.Json.JsonValueKind.Array,
+        items.ValueKind);
+
+    Assert.True(
+        root.GetProperty("total").GetInt32() >= items.GetArrayLength());
+
+    Assert.True(
+        root.TryGetProperty("current", out _));
+}
+
 
         var createResponse = await client.PostAsJsonAsync(
             "/admin/attendance-window",
@@ -112,6 +137,17 @@ public class AttendanceWindowIntegrationTests
             HttpStatusCode.Conflict,
             duplicateResponse.StatusCode);
 
+        using (var duplicateJson = System.Text.Json.JsonDocument.Parse(
+            await duplicateResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(
+                "attendance-window.duplicate",
+                duplicateJson.RootElement.GetProperty("code").GetString());
+            Assert.Equal(
+                "urn:attendance:error:attendance-window.duplicate",
+                duplicateJson.RootElement.GetProperty("type").GetString());
+        }
+
         var invalidResponse = await client.PostAsJsonAsync(
             "/admin/attendance-window",
             new AttendanceWindowVersion
@@ -128,6 +164,17 @@ public class AttendanceWindowIntegrationTests
         Assert.Equal(
             HttpStatusCode.BadRequest,
             invalidResponse.StatusCode);
+
+        using (var invalidJson = System.Text.Json.JsonDocument.Parse(
+            await invalidResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(
+                "attendance-window.invalid",
+                invalidJson.RootElement.GetProperty("code").GetString());
+            Assert.Equal(
+                "urn:attendance:error:attendance-window.invalid",
+                invalidJson.RootElement.GetProperty("type").GetString());
+        }
     }
 
     [Fact]

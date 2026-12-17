@@ -32,15 +32,33 @@ public class AdminEmployeesController : ControllerBase
             employee.UserId
         });
     }
-    [HttpGet]
+
+[HttpGet]
 public async Task<IActionResult> GetAll(
     [FromQuery] string? search,
     [FromQuery] bool? active,
     [FromQuery] int page = 1,
     [FromQuery] int pageSize = 10)
 {
-    if (page < 1 || pageSize < 1)
-        return BadRequest("Page and pageSize must be greater than zero.");
+    if (page < 1)
+{
+    ModelState.AddModelError(
+        "page",
+        "Page must be greater than zero.");
+
+    return ValidationProblem(ModelState);
+}
+
+if (pageSize < 1)
+{
+    ModelState.AddModelError(
+        "pageSize",
+        "PageSize must be greater than zero.");
+
+    return ValidationProblem(ModelState);
+}
+
+    pageSize = Math.Min(pageSize, 100);
 
     var result = await _employeeService.GetEmployeesAsync(
         search, active, page, pageSize);
@@ -58,18 +76,24 @@ public async Task<IActionResult> GetAll(
             e.AnnualVacationDays,
             e.HireDate
         }),
-        totalCount = result.TotalCount,
+        total = result.TotalCount,
         page,
         pageSize
     });
 }
+
 [HttpGet("{id:int}")]
 public async Task<IActionResult> GetById(int id)
 {
     var employee = await _employeeService.GetEmployeeByIdAsync(id);
 
     if (employee == null)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The requested employee was not found.");
+}
 
     return Ok(new
     {
@@ -93,7 +117,12 @@ public async Task<IActionResult> Update(
     var employee = await _employeeService.UpdateEmployeeAsync(id, request);
 
     if (employee == null)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The requested employee was not found.");
+}
 
     return Ok(new
     {
@@ -111,15 +140,18 @@ public async Task<IActionResult> ResetPassword(
     int id,
     [FromBody] ResetEmployeePasswordRequest request)
 {
-    if (string.IsNullOrWhiteSpace(request.NewPassword))
-        return BadRequest("New password is required.");
 
     var success = await _employeeService.ResetEmployeePasswordAsync(
         id,
         request.NewPassword);
 
     if (!success)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The requested employee was not found.");
+}
 
     return NoContent();
 }
@@ -129,7 +161,12 @@ public async Task<IActionResult> Deactivate(int id)
     var success = await _employeeService.DeactivateEmployeeAsync(id);
 
     if (!success)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The requested employee was not found.");
+}
 
     return NoContent();
 }
@@ -139,7 +176,12 @@ public async Task<IActionResult> Reactivate(int id)
     var success = await _employeeService.ReactivateEmployeeAsync(id);
 
     if (!success)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The requested employee was not found.");
+}
 
     return NoContent();
 }

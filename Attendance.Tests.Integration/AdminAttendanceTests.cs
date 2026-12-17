@@ -57,6 +57,37 @@ public class AdminAttendanceTests : IClassFixture<AttendanceApiFactory>
     }
 
     [Fact]
+public async Task CreateAttendance_InvalidRequiredFields_ReturnsBadRequestProblemDetails()
+{
+    var setup = await CreateUsersAndClientAsync(UserRole.Admin);
+
+    var response = await setup.Client.PostAsJsonAsync(
+        "/admin/attendance",
+        new CreateAdminAttendanceRequest
+        {
+            EmployeeId = 0,
+            AttendanceDate = default,
+            CheckInAtUtc = default
+        });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.True(
+        json.RootElement.TryGetProperty("errors", out var errors));
+
+    Assert.True(errors.TryGetProperty("EmployeeId", out _));
+    Assert.True(errors.TryGetProperty("AttendanceDate", out _));
+    Assert.True(errors.TryGetProperty("CheckInAtUtc", out _));
+}
+
+    [Fact]
     public async Task CorrectAttendance_AsAdmin_AuditsPreviousValues()
     {
         var setup = await CreateUsersAndClientAsync(UserRole.Admin);
@@ -114,6 +145,33 @@ public class AdminAttendanceTests : IClassFixture<AttendanceApiFactory>
         Assert.Equal(AttendanceSource.AdminCorrection, updated.Source);
     }
 
+
+[Fact]
+public async Task CorrectAttendance_MissingCheckIn_ReturnsBadRequestProblemDetails()
+{
+    var setup = await CreateUsersAndClientAsync(UserRole.Admin);
+
+    var response = await setup.Client.PostAsJsonAsync(
+        "/admin/attendance/1/correct",
+        new CorrectAttendanceRequest
+        {
+            CheckInAtUtc = default
+        });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.True(
+        json.RootElement.TryGetProperty("errors", out _));
+}
+
+
     [Fact]
     public async Task AdminAttendance_NonAdminCaller_ReturnsForbidden()
     {
@@ -149,15 +207,79 @@ public class AdminAttendanceTests : IClassFixture<AttendanceApiFactory>
             await db.SaveChangesAsync();
         }
 
-        var response = await setup.Client.GetAsync(
-            $"/admin/attendance?employeeId={setup.EmployeeId}&from=2026-06-15&to=2026-06-15");
+       var response = await setup.Client.GetAsync(
+    $"/admin/attendance?employeeId={setup.EmployeeId}&from=2026-06-15&to=2026-06-15&page=1&pageSize=10");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var records = await response.Content.ReadFromJsonAsync<List<AttendanceRecord>>();
-        Assert.NotNull(records);
-        Assert.Single(records);
-        Assert.Equal(new DateOnly(2026, 6, 15), records[0].AttendanceDate);
+Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+using var json = await JsonDocument.ParseAsync(
+    await response.Content.ReadAsStreamAsync());
+
+var root = json.RootElement;
+
+Assert.Equal(1, root.GetProperty("page").GetInt32());
+Assert.Equal(10, root.GetProperty("pageSize").GetInt32());
+Assert.Equal(1, root.GetProperty("total").GetInt32());
+
+var records = root.GetProperty("items");
+Assert.Single(records.EnumerateArray());
+
+Assert.Equal(
+    "2026-06-15",
+    records[0].GetProperty("attendanceDate").GetString());
     }
+
+
+[Fact]
+public async Task GetAttendance_PageSizeAbove100_IsCappedAt100()
+{
+    var setup = await CreateUsersAndClientAsync(UserRole.Admin);
+
+    var response = await setup.Client.GetAsync(
+        "/admin/attendance?page=1&pageSize=150");
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+    using var json = JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    var root = json.RootElement;
+
+    Assert.Equal(1, root.GetProperty("page").GetInt32());
+    Assert.Equal(100, root.GetProperty("pageSize").GetInt32());
+
+}
+
+
+[Fact]
+public async Task GetAttendance_InvalidDateRange_ReturnsBadRequestProblemDetails()
+{
+    var setup = await CreateUsersAndClientAsync(UserRole.Admin);
+
+    var response = await setup.Client.GetAsync(
+        "/admin/attendance?from=2026-06-16&to=2026-06-15");
+
+    Assert.Equal(
+        HttpStatusCode.BadRequest,
+        response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.Equal(
+        "attendance.invalid-date-range",
+        json.RootElement.GetProperty("code").GetString());
+
+    Assert.Equal(
+        "urn:attendance:error:attendance.invalid-date-range",
+        json.RootElement.GetProperty("type").GetString());
+}
+
+
 
     private async Task<TestSetup> CreateUsersAndClientAsync(UserRole actingRole)
     {

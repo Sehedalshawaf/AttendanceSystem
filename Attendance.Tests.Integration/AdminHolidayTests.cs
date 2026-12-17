@@ -81,6 +81,23 @@ public class AdminHolidayTests : IClassFixture<AttendanceApiFactory>
             });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var invalidCreateResponse = await client.PostAsJsonAsync(
+    "/admin/holidays",
+    new CreateHolidayRequest
+    {
+        Date = DateTime.MinValue,
+        Name = "Invalid Date Holiday",
+        IsHalfDay = false
+    });
+
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    invalidCreateResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    invalidCreateResponse.Content.Headers.ContentType?.MediaType);
         var duplicateResponse = await client.PostAsJsonAsync(
     "/admin/holidays",
     new CreateHolidayRequest
@@ -100,9 +117,13 @@ using var holidaysJson = await System.Text.Json.JsonDocument.ParseAsync(
 
 var holidays = holidaysJson.RootElement;
 
-Assert.Equal(System.Text.Json.JsonValueKind.Array, holidays.ValueKind);
+Assert.Equal(System.Text.Json.JsonValueKind.Object, holidays.ValueKind);
 
-Assert.Contains(holidays.EnumerateArray(), h =>
+var items = holidays.GetProperty("items");
+
+Assert.Equal(System.Text.Json.JsonValueKind.Array, items.ValueKind);
+
+Assert.Contains(items.EnumerateArray(), h =>
     h.GetProperty("name").GetString() == "Ulusal Egemenlik ve Çocuk Bayramı"
     && h.GetProperty("source").GetInt32() == (int)HolidaySource.Manual);
         using (var scope = _factory.CreateDbContextScope())
@@ -132,6 +153,20 @@ using (var scope = _factory.CreateDbContextScope())
         .Select(h => h.Id)
         .SingleAsync();
 }
+var invalidUpdateResponse = await client.PatchAsJsonAsync(
+    $"/admin/holidays/{holidayId}",
+    new UpdateHolidayRequest
+    {
+        Date = DateTime.MinValue
+    });
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    invalidUpdateResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    invalidUpdateResponse.Content.Headers.ContentType?.MediaType);
 
 var patchResponse = await client.PatchAsJsonAsync(
     $"/admin/holidays/{holidayId}",
@@ -511,6 +546,21 @@ public async Task GenerateHolidays_AsAdmin_ChecksIdempotencyAndPreservesManualHo
     Assert.Equal(
         HttpStatusCode.Conflict,
         secondGenerateResponse.StatusCode);
+
+    Assert.Equal(
+    "application/problem+json",
+    secondGenerateResponse.Content.Headers.ContentType?.MediaType);
+
+using var errorJson = System.Text.Json.JsonDocument.Parse(
+    await secondGenerateResponse.Content.ReadAsStringAsync());
+
+Assert.Equal(
+    "holiday.generated-exists",
+    errorJson.RootElement.GetProperty("code").GetString());
+
+Assert.Equal(
+    "urn:attendance:error:holiday.generated-exists",
+    errorJson.RootElement.GetProperty("type").GetString());
 
     // 3. Generated bir tatili düzenleyerek Manual'a dönüştür.
     int generatedHolidayId;

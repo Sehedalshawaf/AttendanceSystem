@@ -37,97 +37,120 @@ public class LeaveController : ControllerBase
     }
 
     [Authorize(Roles = "Employee")]
-    [HttpPost("/me/leaves")]
-    public async Task<IActionResult> CreateLeave(
-        [FromBody] CreateLeaveRequest request)
-    {
-        var employeeIdClaim = User.FindFirst("emp_id")?.Value;
+[HttpPost("/me/leaves")]
+public async Task<IActionResult> CreateLeave(
+    [FromBody] CreateLeaveRequest request)
+{
+    var employeeIdClaim = User.FindFirst("emp_id")?.Value;
 
-        if (!int.TryParse(employeeIdClaim, out var employeeId))
-            return Unauthorized();
+    if (!int.TryParse(employeeIdClaim, out var employeeId))
+        return Unauthorized();
 
-        var result = await _leaveService.CreateAsync(employeeId, request);
+    var result = await _leaveService.CreateAsync(employeeId, request);
 
-        if (!result.IsSuccess)
-            return StatusCode(result.StatusCode, new { error = result.ErrorCode });
-
-        return StatusCode(result.StatusCode, result.Value);
-    }
+    return StatusCode(result.StatusCode, result.Value);
+}
 
     [Authorize(Roles = "Employee")]
-    [HttpDelete("/me/leaves/{id:int}")]
-    public async Task<IActionResult> CancelLeave(int id)
-    {
-        var employeeIdClaim = User.FindFirst("emp_id")?.Value;
+[HttpDelete("/me/leaves/{id:int}")]
+public async Task<IActionResult> CancelLeave(int id)
+{
+    var employeeIdClaim = User.FindFirst("emp_id")?.Value;
 
-        if (!int.TryParse(employeeIdClaim, out var employeeId))
-            return Unauthorized();
+    if (!int.TryParse(employeeIdClaim, out var employeeId))
+        return Unauthorized();
 
-        var result = await _leaveService.CancelAsync(employeeId, id);
+    var result = await _leaveService.CancelAsync(employeeId, id);
 
-        if (result == null)
-            return NotFound();
+    if (result == null)
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Leave request not found",
+        detail: "The requested leave could not be found.");
+}
 
-        if (!result.IsSuccess)
-            return StatusCode(result.StatusCode, new { error = result.ErrorCode });
-
-        return Ok(result.Value);
-    }
-
-        [Authorize(Roles = "Admin")]
-    [HttpGet("/admin/leaves")]
-    public async Task<IActionResult> GetAllLeaves(
-        [FromQuery] LeaveStatus? status,
-        [FromQuery] int? employeeId)
-    {
-        var result = await _leaveService.ListAdminAsync(status, employeeId);
-
-        return Ok(result);
-    }
+    return Ok(result.Value);
+}
 
     [Authorize(Roles = "Admin")]
-    [HttpPost("/admin/leaves/{id:int}/approve")]
-    public async Task<IActionResult> ApproveLeave(int id)
+[HttpGet("/admin/leaves")]
+public async Task<IActionResult> GetAllLeaves(
+    [FromQuery] LeaveStatus? status,
+    [FromQuery] int? employeeId,
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 10)
+{
+    if (page < 1 || pageSize < 1)
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid pagination parameters",
+        detail: "Page and pageSize must be greater than zero.");
+}
+
+    pageSize = Math.Min(pageSize, 100);
+
+    var (items, total) = await _leaveService.ListAdminPagedAsync(
+        status,
+        employeeId,
+        page,
+        pageSize);
+
+    return Ok(new
     {
-        var adminIdClaim = User.FindFirst("sub")?.Value;
+        items,
+        page,
+        pageSize,
+        total
+    });
+}
 
-        if (!int.TryParse(adminIdClaim, out var adminId))
-            return Unauthorized();
 
-        var result = await _leaveService.DecideAsync(id, adminId, true);
-
-        if (result == null)
-            return NotFound();
-
-        if (!result.IsSuccess)
-            return StatusCode(
-                result.StatusCode,
-                new { error = result.ErrorCode });
-
-        return Ok(result.Value);
-    }
 
     [Authorize(Roles = "Admin")]
-    [HttpPost("/admin/leaves/{id:int}/reject")]
-    public async Task<IActionResult> RejectLeave(int id)
-    {
-        var adminIdClaim = User.FindFirst("sub")?.Value;
+[HttpPost("/admin/leaves/{id:int}/approve")]
+public async Task<IActionResult> ApproveLeave(int id)
+{
+    var adminIdClaim = User.FindFirst("sub")?.Value;
 
-        if (!int.TryParse(adminIdClaim, out var adminId))
-            return Unauthorized();
+    if (!int.TryParse(adminIdClaim, out var adminId))
+        return Unauthorized();
 
-        var result = await _leaveService.DecideAsync(id, adminId, false);
+    var result = await _leaveService.DecideAsync(id, adminId, true);
 
-        if (result == null)
-            return NotFound();
+    if (result == null)
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Leave request not found",
+        detail: "The requested leave could not be found.");
+}
 
-        if (!result.IsSuccess)
-            return StatusCode(
-                result.StatusCode,
-                new { error = result.ErrorCode });
+    return Ok(result.Value);
+}
 
-        return Ok(result.Value);
-    }
+    [Authorize(Roles = "Admin")]
+[HttpPost("/admin/leaves/{id:int}/reject")]
+public async Task<IActionResult> RejectLeave(int id)
+{
+    var adminIdClaim = User.FindFirst("sub")?.Value;
+
+    if (!int.TryParse(adminIdClaim, out var adminId))
+        return Unauthorized();
+
+    var result = await _leaveService.DecideAsync(id, adminId, false);
+
+    if (result == null)
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Leave request not found",
+        detail: "The requested leave could not be found.");
+}
+
+    return Ok(result.Value);
+}
 
         [Authorize(Roles = "Admin")]
     [HttpPost("/admin/employees/{id:int}/leave-balance/adjust")]
@@ -141,10 +164,15 @@ public class LeaveController : ControllerBase
             return Unauthorized();
 
         if (!ModelState.IsValid)
-            return BadRequest(ModelState);
+    return ValidationProblem(ModelState);
 
         if (string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest("Reason is required.");
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Reason is required",
+        detail: "Reason is required.");
+}
 
         var balance = await _leaveBalanceService.AdjustAsync(
             id,

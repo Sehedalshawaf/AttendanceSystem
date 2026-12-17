@@ -19,9 +19,16 @@ public class AttendanceWindowResponse
     public int GraceMinutes { get; set; }
 }
 
+
 public class AttendanceWindowHistoryResponse
 {
     public AttendanceWindowResponse? Current { get; set; }
 
-    public List<AttendanceWindowResponse> History { get; set; } = new();
+    public List<AttendanceWindowResponse> Items { get; set; } = new();
+
+    public int Page { get; set; }
+
+    public int PageSize { get; set; }
+
+    public int Total { get; set; }
 }

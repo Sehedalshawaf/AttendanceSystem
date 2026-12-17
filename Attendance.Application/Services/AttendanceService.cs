@@ -2,6 +2,7 @@
 using Attendance.Application.AttendanceWindows;
 using Attendance.Application.Interfaces;
 using Attendance.Domain.Entities;
+using Attendance.Application.Exceptions;
 using Attendance.Domain.Enums;
 
 namespace Attendance.Application.Services;
@@ -67,14 +68,18 @@ public class AttendanceService
             if (difference <= 60)
                 return (null, existingRecord);
 
-            return ("check-in.duplicate", existingRecord);
+           throw new BusinessException(
+    "check-in.duplicate",
+    "Bu gün için zaten giriş kaydınız bulunuyor.");
         }
 
         if (!AttendanceWindowRules.IsWithinCheckInWindow(
             TimeOnly.FromDateTime(localTime),
             window))
         {
-            return ("check-in.outside-window", null);
+            throw new BusinessException(
+    "check-in.outside-window",
+    "Giriş işlemi izin verilen zaman aralığının dışında.");
         }
 
         var record = new AttendanceRecord
@@ -129,7 +134,9 @@ public async Task<(string? ErrorCode, AttendanceRecord? Record)> CheckOutAsync(
         .FirstOrDefault();
 
     if (record == null)
-        return ("check-out.no-check-in", null);
+        throw new BusinessException(
+    "check-out.no-check-in",
+    "Çıkış yapabilmek için önce giriş kaydınız bulunmalıdır.");
 
     record.CheckOutAtUtc = now;
 
@@ -145,9 +152,10 @@ public async Task<(string? ErrorCode, AttendanceRecord? Record)> CheckOutAsync(
         DateOnly from,
         DateOnly to)
     {
-        if (from > to)
-            throw new ArgumentException(
-                "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+       if (from > to)
+    throw new BusinessException(
+        "attendance.invalid-date-range",
+        "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
 
         return await _attendanceRepository
             .GetByEmployeeAndDateRangeAsync(

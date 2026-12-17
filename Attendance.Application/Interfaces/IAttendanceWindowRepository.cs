@@ -6,6 +6,9 @@ public interface IAttendanceWindowRepository
 {
     Task<List<AttendanceWindowVersion>> GetAllAsync();
 
+    Task<(List<AttendanceWindowVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize);
+
     Task<AttendanceWindowVersion?> GetEffectiveWindowAsync(
         DateOnly date);
 

@@ -99,7 +99,12 @@ public async Task<IActionResult> ChangePassword(
         request);
 
     if (!success)
-        return BadRequest("Eski şifre hatalı veya işlem geçersiz.");
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Password change failed",
+        detail: "Eski şifre hatalı veya işlem geçersiz.");
+}
 
     return NoContent();
 }
@@ -116,7 +121,12 @@ public async Task<IActionResult> Me()
     var employee = await _employeeRepository.GetByIdAsync(employeeId);
 
     if (employee == null)
-        return NotFound();
+{
+    return Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Employee not found",
+        detail: "The employee associated with the current user was not found.");
+}
 
     var companyDate = await _companyTimeZoneService.GetCompanyDateAsync();
 

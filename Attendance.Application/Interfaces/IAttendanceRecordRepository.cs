@@ -27,6 +27,15 @@ public interface IAttendanceRecordRepository
         DateOnly? from,
         DateOnly? to);
 
+
+    Task<(List<AttendanceRecord> Items, int TotalCount)>
+    GetAdminRecordsPagedAsync(
+        int? employeeId,
+        DateOnly? from,
+        DateOnly? to,
+        int page,
+        int pageSize);
+
     Task AddAsync(AttendanceRecord record);
 
     Task AddAuditAsync(AttendanceRecordAudit audit);

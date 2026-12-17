@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Attendance.Application.DTOs;
 using Attendance.Application.Interfaces;
 using Attendance.Domain.Entities;
@@ -77,6 +78,28 @@ public class AuthChangePasswordTests : IClassFixture<AttendanceApiFactory>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue(
                 "Bearer", firstLogin.AccessToken);
+
+        var invalidChangeResponse = await client.PostAsJsonAsync(
+    "/auth/change-password",
+    new ChangePasswordRequest
+    {
+        OldPassword = "",
+        NewPassword = ""
+    });
+
+Assert.Equal(
+    HttpStatusCode.BadRequest,
+    invalidChangeResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    invalidChangeResponse.Content.Headers.ContentType?.MediaType);
+
+using var invalidChangeJson = JsonDocument.Parse(
+    await invalidChangeResponse.Content.ReadAsStringAsync());
+
+Assert.True(
+    invalidChangeJson.RootElement.TryGetProperty("errors", out _));
 
         var changeResponse = await client.PostAsJsonAsync(
             "/auth/change-password",

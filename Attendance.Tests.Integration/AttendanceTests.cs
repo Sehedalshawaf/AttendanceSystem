@@ -238,8 +238,23 @@ public Task DisposeAsync()
             null);
 
         Assert.Equal(
-            HttpStatusCode.Conflict,
-            secondResponse.StatusCode);
+    HttpStatusCode.Conflict,
+    secondResponse.StatusCode);
+
+Assert.Equal(
+    "application/problem+json",
+    secondResponse.Content.Headers.ContentType?.MediaType);
+
+using var errorJson = JsonDocument.Parse(
+    await secondResponse.Content.ReadAsStringAsync());
+
+Assert.Equal(
+    "check-in.duplicate",
+    errorJson.RootElement.GetProperty("code").GetString());
+
+Assert.Equal(
+    "urn:attendance:error:check-in.duplicate",
+    errorJson.RootElement.GetProperty("type").GetString());
     }
 
     [Fact]
@@ -447,15 +462,25 @@ public async Task Employee_CheckOutWithoutCheckIn_ReturnsConflict()
         null);
 
     // Assert
-    Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+Assert.Equal(
+    HttpStatusCode.Conflict,
+    response.StatusCode);
 
-    var responseBody = await response.Content.ReadAsStringAsync();
+Assert.Equal(
+    "application/problem+json",
+    response.Content.Headers.ContentType?.MediaType);
 
-    using var json = JsonDocument.Parse(responseBody);
+var responseBody = await response.Content.ReadAsStringAsync();
 
-    Assert.Equal(
-        "check-out.no-check-in",
-        json.RootElement.GetProperty("code").GetString());
+using var json = JsonDocument.Parse(responseBody);
+
+Assert.Equal(
+    "check-out.no-check-in",
+    json.RootElement.GetProperty("code").GetString());
+
+Assert.Equal(
+    "urn:attendance:error:check-out.no-check-in",
+    json.RootElement.GetProperty("type").GetString());
 }
     
 [Fact]
@@ -1306,6 +1331,90 @@ public async Task Employee_GetAttendance_ReturnsOnlyOwnRecords()
         records[0].GetProperty("employeeId").GetInt32());
 }
 
+[Fact]
+public async Task Employee_GetAttendance_InvalidDateRange_ReturnsBadRequestProblemDetails()
+{
+    var now = SetAttendanceTestTime();
+
+    var email = $"attendance-{Guid.NewGuid():N}@example.com";
+    const string password = "TestPassword123!";
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        db.Employees.Add(new Employee
+        {
+            User = new User
+            {
+                Email = email,
+                PasswordHash = hasher.Hash(password),
+                Role = UserRole.Employee,
+                IsActive = true,
+                CreatedAtUtc = now.UtcDateTime,
+                UpdatedAtUtc = now.UtcDateTime
+            },
+            FirstName = "Test",
+            LastName = "Employee",
+            Code = $"EMP-{Guid.NewGuid():N}",
+            RequiredHoursPerDay = 8m,
+            AnnualVacationDays = 20,
+            HireDate = now.UtcDateTime,
+            IsActive = true
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue(
+            "Bearer",
+            login.AccessToken);
+
+    var response = await client.GetAsync(
+        "/me/attendance?from=2026-12-10&to=2026-12-09");
+
+    Assert.Equal(
+        HttpStatusCode.BadRequest,
+        response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.Equal(
+        "attendance.invalid-date-range",
+        json.RootElement.GetProperty("code").GetString());
+
+    Assert.Equal(
+        "urn:attendance:error:attendance.invalid-date-range",
+        json.RootElement.GetProperty("type").GetString());
+}
+
   
 [Fact]
 public async Task Employee_CheckInOutsideWindow_Returns422()
@@ -1393,16 +1502,24 @@ public async Task Employee_CheckInOutsideWindow_Returns422()
     var response = await client.PostAsync("/me/check-in", null);
 
     // Assert
-    Assert.Equal(
-        HttpStatusCode.UnprocessableEntity,
-        response.StatusCode);
+Assert.Equal(
+    HttpStatusCode.UnprocessableEntity,
+    response.StatusCode);
 
-    using var json = JsonDocument.Parse(
-        await response.Content.ReadAsStringAsync());
+Assert.Equal(
+    "application/problem+json",
+    response.Content.Headers.ContentType?.MediaType);
 
-    Assert.Equal(
-        "check-in.outside-window",
-        json.RootElement.GetProperty("code").GetString());
+using var json = JsonDocument.Parse(
+    await response.Content.ReadAsStringAsync());
+
+Assert.Equal(
+    "check-in.outside-window",
+    json.RootElement.GetProperty("code").GetString());
+
+Assert.Equal(
+    "urn:attendance:error:check-in.outside-window",
+    json.RootElement.GetProperty("type").GetString());
 }
 
     

@@ -23,25 +23,41 @@ public class AdminAttendanceWindowController : ControllerBase
     _companyTimeZoneService = companyTimeZoneService;
 }
 
-    [HttpGet]
-public async Task<IActionResult> GetAll()
+
+
+[HttpGet]
+public async Task<IActionResult> GetAll(
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 10)
 {
-    var history = await _service.GetAllAsync();
+    if (page < 1 || pageSize < 1)
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid pagination parameters",
+        detail: "Page and pageSize must be greater than zero.");
+}
+
+    pageSize = Math.Min(pageSize, 100);
 
     var today = await _companyTimeZoneService.GetCompanyDateAsync();
 
-    var current = history
-        .Where(v => v.EffectiveFrom <= today)
-        .OrderByDescending(v => v.EffectiveFrom)
-        .FirstOrDefault();
+    var current = await _service.GetEffectiveWindowAsync(today);
+
+    var (items, totalCount) = await _service.GetPagedAsync(
+        page,
+        pageSize);
 
     return Ok(new AttendanceWindowHistoryResponse
     {
         Current = current == null ? null : MapResponse(current),
-        History = history.Select(MapResponse).ToList()
+        Items = items.Select(MapResponse).ToList(),
+        Page = page,
+        PageSize = pageSize,
+        Total = totalCount
     });
 }
-   
+
 
     [HttpPost]
 public async Task<IActionResult> Create(
@@ -57,13 +73,19 @@ public async Task<IActionResult> Create(
         });
     }
     catch (ArgumentException ex)
-    {
-        return BadRequest(new { message = ex.Message });
-    }
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid attendance window",
+        detail: ex.Message);
+}
     catch (InvalidOperationException ex)
-    {
-        return Conflict(new { message = ex.Message });
-    }
+{
+    return Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Attendance window conflict",
+        detail: ex.Message);
+}
 }
 private static AttendanceWindowResponse MapResponse(
     AttendanceWindowVersion version)

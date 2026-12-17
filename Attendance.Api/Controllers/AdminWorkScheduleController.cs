@@ -23,23 +23,37 @@ public class AdminWorkScheduleController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> Get()
+public async Task<IActionResult> Get(
+    [FromQuery] int page = 1,
+    [FromQuery] int pageSize = 10)
+{
+    if (page < 1 || pageSize < 1)
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid pagination parameters",
+        detail: "Page and pageSize must be greater than zero.");
+}
+
+    pageSize = Math.Min(pageSize, 100);
+
+    var today = await _companyTimeZoneService.GetCompanyDateAsync();
+
+    var current = await _workDayScheduleService
+        .GetEffectiveScheduleAsync(today);
+
+    var (items, totalCount) = await _workDayScheduleService
+        .GetPagedAsync(page, pageSize);
+
+    return Ok(new WorkDayScheduleHistoryResponse
     {
-        var history = await _workDayScheduleService.GetAllAsync();
-
-        var today = await _companyTimeZoneService.GetCompanyDateAsync();
-
-        var current = history
-            .Where(v => v.EffectiveFrom <= today)
-            .OrderByDescending(v => v.EffectiveFrom)
-            .FirstOrDefault();
-
-        return Ok(new WorkDayScheduleHistoryResponse
-        {
-            Current = current == null ? null : MapResponse(current),
-            History = history.Select(MapResponse).ToList()
-        });
-    }
+        Current = current == null ? null : MapResponse(current),
+        Items = items.Select(MapResponse).ToList(),
+        Page = page,
+        PageSize = pageSize,
+        Total = totalCount
+    });
+}
 
     [HttpPost]
     public async Task<IActionResult> Create(
@@ -53,7 +67,7 @@ public class AdminWorkScheduleController : ControllerBase
         try
         {
             var version = await _workDayScheduleService.CreateAsync(
-                request.EffectiveFrom,
+                request.EffectiveFrom!.Value,
                 request.Days,
                 userId);
 
@@ -62,13 +76,19 @@ public class AdminWorkScheduleController : ControllerBase
                 MapResponse(version));
         }
         catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid work schedule",
+        detail: ex.Message);
+}
         catch (InvalidOperationException ex)
-        {
-            return Conflict(ex.Message);
-        }
+{
+    return Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Work schedule conflict",
+        detail: ex.Message);
+}
     }
 
     private static WorkDayScheduleResponse MapResponse(

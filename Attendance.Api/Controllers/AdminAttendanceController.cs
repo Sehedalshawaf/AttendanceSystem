@@ -1,3 +1,4 @@
+
 using System.Security.Claims;
 using Attendance.Application.DTOs;
 using Attendance.Application.Services;
@@ -25,16 +26,49 @@ public class AdminAttendanceController : ControllerBase
         if (!TryGetAdminUserId(out var adminUserId))
             return Unauthorized();
 
-        var result = await _attendanceService.CreateAsync(request, adminUserId);
+        var result = await _attendanceService.CreateAsync(
+            request,
+            adminUserId);
+
+        if (result.ErrorCode == "attendance.invalid-check-in")
+{
+    return CreateProblemResult(
+        result.ErrorCode,
+        StatusCodes.Status400BadRequest,
+        "The check-in time is invalid.");
+}
+
+if (result.ErrorCode == "attendance.invalid-time-range")
+{
+    return CreateProblemResult(
+        result.ErrorCode,
+        StatusCodes.Status400BadRequest,
+        "The check-out time cannot be earlier than the check-in time.");
+}
 
         if (result.ErrorCode == "attendance.employee-not-found")
-            return NotFound(new { code = result.ErrorCode });
+        {
+            return CreateProblemResult(
+                result.ErrorCode,
+                StatusCodes.Status404NotFound,
+                "The specified employee was not found.");
+        }
 
         if (result.ErrorCode == "attendance.record-already-exists")
-            return Conflict(new { code = result.ErrorCode });
+        {
+            return CreateProblemResult(
+                result.ErrorCode,
+                StatusCodes.Status409Conflict,
+                "An attendance record already exists for this employee and date.");
+        }
 
         if (result.ErrorCode != null)
-            return BadRequest(new { code = result.ErrorCode });
+        {
+            return CreateProblemResult(
+                result.ErrorCode,
+                StatusCodes.Status400BadRequest,
+                "The attendance record could not be created.");
+        }
 
         return StatusCode(StatusCodes.Status201Created, result.Record);
     }
@@ -52,11 +86,37 @@ public class AdminAttendanceController : ControllerBase
             request,
             adminUserId);
 
+        if (result.ErrorCode == "attendance.invalid-check-in")
+{
+    return CreateProblemResult(
+        result.ErrorCode,
+        StatusCodes.Status400BadRequest,
+        "The check-in time is invalid.");
+}
+
+if (result.ErrorCode == "attendance.invalid-time-range")
+{
+    return CreateProblemResult(
+        result.ErrorCode,
+        StatusCodes.Status400BadRequest,
+        "The check-out time cannot be earlier than the check-in time.");
+}
+
         if (result.ErrorCode == "attendance.record-not-found")
-            return NotFound(new { code = result.ErrorCode });
+        {
+            return CreateProblemResult(
+                result.ErrorCode,
+                StatusCodes.Status404NotFound,
+                "The attendance record was not found.");
+        }
 
         if (result.ErrorCode != null)
-            return BadRequest(new { code = result.ErrorCode });
+        {
+            return CreateProblemResult(
+                result.ErrorCode,
+                StatusCodes.Status400BadRequest,
+                "The attendance record could not be corrected.");
+        }
 
         return Ok(result.Record);
     }
@@ -65,13 +125,74 @@ public class AdminAttendanceController : ControllerBase
     public async Task<IActionResult> Get(
         [FromQuery] int? employeeId,
         [FromQuery] DateOnly? from,
-        [FromQuery] DateOnly? to)
+        [FromQuery] DateOnly? to,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
     {
-        if (from.HasValue && to.HasValue && from.Value > to.Value)
-            return BadRequest(new { code = "attendance.invalid-date-range" });
+        if (page < 1)
+        {
+            return BadRequest(new ValidationProblemDetails(
+    new Dictionary<string, string[]>
+    {
+        ["page"] = ["Page must be greater than zero."]
+    }));
+        }
 
-        var records = await _attendanceService.GetAsync(employeeId, from, to);
-        return Ok(records);
+        if (pageSize < 1)
+        {
+            return BadRequest(new ValidationProblemDetails(
+    new Dictionary<string, string[]>
+    {
+        ["pageSize"] = ["PageSize must be greater than zero."]
+    }));
+        }
+
+        if (from.HasValue && to.HasValue && from.Value > to.Value)
+        {
+            return CreateProblemResult(
+                "attendance.invalid-date-range",
+                StatusCodes.Status400BadRequest,
+                "The start date cannot be later than the end date.");
+        }
+
+        pageSize = Math.Min(pageSize, 100);
+
+        var (items, totalCount) = await _attendanceService.GetPagedAsync(
+            employeeId,
+            from,
+            to,
+            page,
+            pageSize);
+
+        return Ok(new
+        {
+            items,
+            page,
+            pageSize,
+            total = totalCount
+        });
+    }
+
+    private ObjectResult CreateProblemResult(
+        string code,
+        int statusCode,
+        string detail)
+    {
+        var problem = new ProblemDetails
+        {
+            Type = $"urn:attendance:error:{code}",
+            Title = "Request failed",
+            Status = statusCode,
+            Detail = detail
+        };
+
+        problem.Extensions["code"] = code;
+
+        return new ObjectResult(problem)
+        {
+            StatusCode = statusCode,
+            ContentTypes = { "application/problem+json" }
+        };
     }
 
     private bool TryGetAdminUserId(out int userId)

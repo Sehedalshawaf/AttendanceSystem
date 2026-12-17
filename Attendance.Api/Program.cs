@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Attendance.Application.Interfaces;
 using Attendance.Application.Leaves;
+using Attendance.Api.Data;
+using Attendance.Api.ExceptionHandling;
 using Attendance.Application.Reports;
 using Attendance.Infrastructure.Security;
 using Attendance.Infrastructure.Persistence;
+using Attendance.Api.Swagger;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -39,6 +42,8 @@ builder.Services.AddScoped<ILeaveBalanceService, LeaveBalanceService>();
 builder.Services.AddSingleton<TurkishHolidayGenerator>();
 builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 builder.Services.AddScoped<LoginService>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 builder.Services.AddScoped<RefreshTokenManager>();
 builder.Services.AddScoped<LogoutManager>();
 builder.Services.AddScoped<ChangePasswordManager>();
@@ -78,9 +83,83 @@ builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "AttendanceSystem API",
+        Version = "v1"
+    });
+
+    options.AddSecurityDefinition("Bearer",
+        new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+        {
+            Name = "Authorization",
+            Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+            Description = "JWT token giriniz."
+        });
+
+    options.OperationFilter<SwaggerOperationDocumentationFilter>();
+
+    options.TagActionsBy(api =>
+    {
+        var path = api.RelativePath?.ToLowerInvariant() ?? "";
+
+        if (path.StartsWith("auth"))
+            return new[] { "Auth" };
+
+        if (path.Contains("leave-balance"))
+            return new[] { "Leave" };
+
+        if (path.StartsWith("admin/employees"))
+            return new[] { "Employees" };
+
+        if (path.StartsWith("admin/holidays") ||
+            path.StartsWith("admin/settings") ||
+            path.StartsWith("admin/work-schedule") ||
+            path.StartsWith("admin/attendance-window"))
+            return new[] { "Config" };
+
+        if (path.StartsWith("admin/reports"))
+            return new[] { "Reports" };
+
+        if (path.StartsWith("admin/leaves") ||
+            path.StartsWith("me/leaves"))
+            return new[] { "Leave" };
+
+        if (path.StartsWith("admin/attendance") ||
+            path.StartsWith("me/attendance") ||
+            path.Contains("check-in") ||
+            path.Contains("check-out"))
+            return new[] { "Attendance" };
+
+        return new[] { "Other" };
+    });
+});
 
 var app = builder.Build();
+if (app.Environment.IsDevelopment() &&
+    Environment.GetEnvironmentVariable("ATTENDANCE_SEED_ENABLED") == "true")
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<AttendanceDbContext>();
+
+    var passwordHasher = scope.ServiceProvider
+        .GetRequiredService<IPasswordHasher>();
+
+    var timeProvider = scope.ServiceProvider
+        .GetRequiredService<TimeProvider>();
+
+    await DevelopmentSeed.InitializeAsync(
+        db,
+        passwordHasher,
+        timeProvider);
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -89,6 +168,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();

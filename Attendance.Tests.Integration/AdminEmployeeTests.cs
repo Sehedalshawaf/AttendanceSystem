@@ -106,6 +106,83 @@ public async Task CreateEmployee_AsAdmin_ReturnsGeneratedCode()
     Assert.Equal(0, balance.ManualAdjustment);
 }
 }
+
+
+[Fact]
+public async Task CreateEmployee_InvalidEmail_ReturnsBadRequestProblemDetails()
+{
+    var adminEmail = $"admin-invalid-{Guid.NewGuid():N}@example.com";
+    const string adminPassword = "AdminPassword123!";
+    var now = DateTime.UtcNow;
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        db.Users.Add(new User
+        {
+            Email = adminEmail,
+            PasswordHash = hasher.Hash(adminPassword),
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = adminEmail,
+            Password = adminPassword
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+    var response = await client.PostAsJsonAsync(
+        "/admin/employees",
+        new CreateEmployeeRequest
+        {
+            FirstName = "Test",
+            LastName = "Employee",
+            Email = "invalid-email",
+            Password = "EmployeePassword123!",
+            RequiredHoursPerDay = 8m,
+            AnnualVacationDays = 20,
+            HireDate = now
+        });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = System.Text.Json.JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.True(
+        json.RootElement.GetProperty("errors")
+            .TryGetProperty("Email", out _));
+}
+
 [Fact]
 public async Task GetEmployees_AsAdmin_ReturnsPaginatedList()
 {
@@ -179,7 +256,7 @@ public async Task GetEmployees_AsAdmin_ReturnsPaginatedList()
 
     var root = json.RootElement;
 
-    Assert.True(root.GetProperty("totalCount").GetInt32() >= 1);
+    Assert.True(root.GetProperty("total").GetInt32() >= 1);
     Assert.Equal(1, root.GetProperty("page").GetInt32());
     Assert.Equal(10, root.GetProperty("pageSize").GetInt32());
 
@@ -189,6 +266,135 @@ public async Task GetEmployees_AsAdmin_ReturnsPaginatedList()
         item.GetProperty("firstName").GetString() == "ListTest" &&
         item.GetProperty("isActive").GetBoolean());
 }
+
+
+[Fact]
+public async Task GetEmployees_InvalidPage_ReturnsBadRequestProblemDetails()
+{
+    var email = $"admin-invalid-page-{Guid.NewGuid():N}@example.com";
+    const string password = "AdminPassword123!";
+    var now = DateTime.UtcNow;
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        db.Users.Add(new User
+        {
+            Email = email,
+            PasswordHash = hasher.Hash(password),
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+    var response = await client.GetAsync(
+        "/admin/employees?page=0&pageSize=10");
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = System.Text.Json.JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.True(
+        json.RootElement.GetProperty("errors")
+            .TryGetProperty("page", out _));
+}
+
+[Fact]
+public async Task GetEmployees_PageSizeAbove100_IsCappedAt100()
+{
+    var email = $"admin-page-size-{Guid.NewGuid():N}@example.com";
+    const string password = "AdminPassword123!";
+    var now = DateTime.UtcNow;
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        db.Users.Add(new User
+        {
+            Email = email,
+            PasswordHash = hasher.Hash(password),
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = email,
+            Password = password
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+    var response = await client.GetAsync(
+        "/admin/employees?page=1&pageSize=101");
+
+    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+    using var json = System.Text.Json.JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.Equal(
+        100,
+        json.RootElement.GetProperty("pageSize").GetInt32());
+}
+
+
 [Fact]
 public async Task GetEmployeeById_AsAdmin_ReturnsEmployee()
 {
@@ -366,6 +572,77 @@ public async Task UpdateEmployee_AsAdmin_UpdatesHrFields()
     Assert.Equal(25, employee.GetProperty("annualVacationDays").GetInt32());
     Assert.Equal(originalCode, employee.GetProperty("code").GetString());
 }
+
+
+[Fact]
+public async Task ResetEmployeePassword_EmptyPassword_ReturnsBadRequestProblemDetails()
+{
+    var adminEmail = $"admin-empty-reset-{Guid.NewGuid():N}@example.com";
+    const string adminPassword = "AdminPassword123!";
+    var now = DateTime.UtcNow;
+
+    using (var scope = _factory.CreateDbContextScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<AttendanceDbContext>();
+
+        var hasher = scope.ServiceProvider
+            .GetRequiredService<IPasswordHasher>();
+
+        db.Users.Add(new User
+        {
+            Email = adminEmail,
+            PasswordHash = hasher.Hash(adminPassword),
+            Role = UserRole.Admin,
+            IsActive = true,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+
+        await db.SaveChangesAsync();
+    }
+
+    using var client = _factory.CreateTestClient();
+
+    var loginResponse = await client.PostAsJsonAsync(
+        "/auth/login",
+        new LoginRequest
+        {
+            Email = adminEmail,
+            Password = adminPassword
+        });
+
+    Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+    var login = await loginResponse.Content
+        .ReadFromJsonAsync<LoginResponse>();
+
+    Assert.NotNull(login);
+
+    client.DefaultRequestHeaders.Authorization =
+        new AuthenticationHeaderValue("Bearer", login.AccessToken);
+
+    var response = await client.PostAsJsonAsync(
+        "/admin/employees/1/reset-password",
+        new ResetEmployeePasswordRequest
+        {
+            NewPassword = ""
+        });
+
+    Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+    Assert.Equal(
+        "application/problem+json",
+        response.Content.Headers.ContentType?.MediaType);
+
+    using var json = System.Text.Json.JsonDocument.Parse(
+        await response.Content.ReadAsStringAsync());
+
+    Assert.True(
+        json.RootElement.GetProperty("errors")
+            .TryGetProperty("NewPassword", out _));
+}
+
 [Fact]
 public async Task ResetEmployeePassword_AsAdmin_ChangesPassword()
 {

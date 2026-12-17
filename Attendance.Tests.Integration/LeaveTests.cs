@@ -153,6 +153,73 @@ public class LeaveTests : IClassFixture<AttendanceApiFactory>
         Assert.NotNull(leave);
         Assert.Equal(LeaveStatus.Pending, leave.Status);
 
+        // Admin izin listesinin sayfalama kontrolü.
+client.DefaultRequestHeaders.Authorization =
+    new AuthenticationHeaderValue(
+        "Bearer", adminLogin.AccessToken);
+
+var adminLeavesResponse = await client.GetAsync(
+    "/admin/leaves?page=1&pageSize=10");
+
+Assert.Equal(
+    HttpStatusCode.OK,
+    adminLeavesResponse.StatusCode);
+
+using var adminLeavesJson = System.Text.Json.JsonDocument.Parse(
+    await adminLeavesResponse.Content.ReadAsStringAsync());
+
+var adminLeavesRoot = adminLeavesJson.RootElement;
+
+Assert.Equal(1, adminLeavesRoot.GetProperty("page").GetInt32());
+Assert.Equal(10, adminLeavesRoot.GetProperty("pageSize").GetInt32());
+Assert.Equal(1, adminLeavesRoot.GetProperty("total").GetInt32());
+Assert.Single(adminLeavesRoot.GetProperty("items").EnumerateArray());
+
+// pageSize üst sınırı kontrolü.
+var cappedLeavesResponse = await client.GetAsync(
+    "/admin/leaves?page=1&pageSize=150");
+
+Assert.Equal(
+    HttpStatusCode.OK,
+    cappedLeavesResponse.StatusCode);
+
+using var cappedLeavesJson = System.Text.Json.JsonDocument.Parse(
+    await cappedLeavesResponse.Content.ReadAsStringAsync());
+
+var cappedLeavesRoot = cappedLeavesJson.RootElement;
+
+Assert.Equal(1, cappedLeavesRoot.GetProperty("page").GetInt32());
+Assert.Equal(100, cappedLeavesRoot.GetProperty("pageSize").GetInt32());
+Assert.Equal(1, cappedLeavesRoot.GetProperty("total").GetInt32());
+Assert.Single(cappedLeavesRoot.GetProperty("items").EnumerateArray());
+
+// Status filtresinin sayfalama ile birlikte çalışması.
+var filteredLeavesResponse = await client.GetAsync(
+    "/admin/leaves?status=Pending&employeeId=" +
+    leave.EmployeeId +
+    "&page=1&pageSize=10");
+
+Assert.Equal(
+    HttpStatusCode.OK,
+    filteredLeavesResponse.StatusCode);
+
+using var filteredLeavesJson = System.Text.Json.JsonDocument.Parse(
+    await filteredLeavesResponse.Content.ReadAsStringAsync());
+
+var filteredLeavesRoot = filteredLeavesJson.RootElement;
+
+Assert.Equal(1, filteredLeavesRoot.GetProperty("page").GetInt32());
+Assert.Equal(10, filteredLeavesRoot.GetProperty("pageSize").GetInt32());
+Assert.Equal(1, filteredLeavesRoot.GetProperty("total").GetInt32());
+Assert.Single(filteredLeavesRoot.GetProperty("items").EnumerateArray());
+
+// Çalışan işlemlerine devam etmek için token'ı geri yükle.
+client.DefaultRequestHeaders.Authorization =
+    new AuthenticationHeaderValue(
+        "Bearer", employeeAccessToken);
+
+
+
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue(
                 "Bearer", adminLogin.AccessToken);
@@ -313,7 +380,7 @@ var errorJson = await excessiveApproveResponse.Content
 
 Assert.Equal(
     "leave.exceeds-balance",
-    errorJson.GetProperty("error").GetString());
+    errorJson.GetProperty("code").GetString());
 
 // Çalışan bakiyesinin değişmediğini kontrol et.
 client.DefaultRequestHeaders.Authorization =

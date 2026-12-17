@@ -1,6 +1,7 @@
 
 using Attendance.Application.DTOs;
 using Attendance.Application.Interfaces;
+using Attendance.Application.Exceptions;
 using Attendance.Domain.Entities;
 using Attendance.Domain.Enums;
 
@@ -24,6 +25,17 @@ public class HolidayService
         return await _holidayRepository.GetByYearAsync(year);
     }
 
+    public async Task<(List<Holiday> Items, int Total)> GetHolidaysByYearPagedAsync(
+    int year,
+    int page,
+    int pageSize)
+{
+    return await _holidayRepository.GetByYearPagedAsync(
+        year,
+        page,
+        pageSize);
+}
+
     public async Task<Holiday> CreateHolidayAsync(
         DateTime date,
         string name,
@@ -42,7 +54,9 @@ public class HolidayService
             new[] { normalizedDate });
 
         if (existingDates.Count > 0)
-            throw new InvalidOperationException("Holiday date already exists.");
+    throw new BusinessException(
+        "holiday.date-conflict",
+        "Holiday date already exists.");
 
         var holiday = new Holiday
         {
@@ -83,7 +97,9 @@ public class HolidayService
                     new[] { normalizedDate });
 
                 if (existingDates.Count > 0)
-                    throw new InvalidOperationException("Holiday date already exists.");
+    throw new BusinessException(
+        "holiday.date-conflict",
+        "Holiday date already exists.");
             }
 
             holiday.Date = normalizedDate;
@@ -160,8 +176,9 @@ public class HolidayService
                 ", ",
                 conflictDates.Select(d => d.ToString("yyyy-MM-dd")));
 
-            throw new InvalidOperationException(
-                $"Holiday dates already exist: {dateList}");
+            throw new BusinessException(
+    "holiday.date-conflict",
+    $"Holiday dates already exist: {dateList}");
         }
 
         var holidays = requestList.Select(request => new Holiday
@@ -223,8 +240,9 @@ public class HolidayService
                     .OrderBy(h => h.Date)
                     .Select(h => $"{h.Date:yyyy-MM-dd} ({h.Name})"));
 
-            throw new InvalidOperationException(
-                $"Generated holidays already exist for {year}: {existingList}");
+            throw new BusinessException(
+    "holiday.generated-exists",
+    $"Generated holidays already exist for {year}: {existingList}");
         }
 
         // Manual holidays must never be deleted or overwritten.

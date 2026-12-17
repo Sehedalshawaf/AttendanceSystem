@@ -95,6 +95,42 @@ public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
             .ToListAsync();
     }
 
+    public async Task<(List<AttendanceRecord> Items, int TotalCount)>
+    GetAdminRecordsPagedAsync(
+        int? employeeId,
+        DateOnly? from,
+        DateOnly? to,
+        int page,
+        int pageSize)
+{
+    var query = _context.AttendanceRecords
+        .AsNoTracking()
+        .AsQueryable();
+
+    if (employeeId.HasValue)
+        query = query.Where(record =>
+            record.EmployeeId == employeeId.Value);
+
+    if (from.HasValue)
+        query = query.Where(record =>
+            record.AttendanceDate >= from.Value);
+
+    if (to.HasValue)
+        query = query.Where(record =>
+            record.AttendanceDate <= to.Value);
+
+    var totalCount = await query.CountAsync();
+
+    var items = await query
+        .OrderByDescending(record => record.AttendanceDate)
+        .ThenBy(record => record.EmployeeId)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, totalCount);
+}
+
     public async Task AddAuditAsync(AttendanceRecordAudit audit)
     {
         await _context.AttendanceRecordAudits.AddAsync(audit);

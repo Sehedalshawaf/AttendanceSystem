@@ -110,13 +110,20 @@ public class AdminAttendanceService
         return (null, record);
     }
 
-    public Task<List<AttendanceRecord>> GetAsync(
-        int? employeeId,
-        DateOnly? from,
-        DateOnly? to)
-    {
-        return _attendanceRepository.GetAdminRecordsAsync(employeeId, from, to);
-    }
+    public Task<(List<AttendanceRecord> Items, int TotalCount)> GetPagedAsync(
+    int? employeeId,
+    DateOnly? from,
+    DateOnly? to,
+    int page,
+    int pageSize)
+{
+    return _attendanceRepository.GetAdminRecordsPagedAsync(
+        employeeId,
+        from,
+        to,
+        page,
+        pageSize);
+}
 
     private static string SerializeRecord(AttendanceRecord record)
     {

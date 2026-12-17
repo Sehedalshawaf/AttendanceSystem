@@ -1,5 +1,6 @@
 
 using Attendance.Application.Interfaces;
+using Attendance.Application.Exceptions;
 using Attendance.Domain.Entities;
 
 namespace Attendance.Application.Services;
@@ -22,6 +23,12 @@ public class WorkDayScheduleService
         return await _repository.GetAllAsync();
     }
 
+    public async Task<(List<WorkDayScheduleVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize)
+{
+    return await _repository.GetPagedAsync(page, pageSize);
+}
+
     public async Task<WorkDayScheduleVersion?> GetEffectiveScheduleAsync(
         DateOnly date)
     {
@@ -34,17 +41,21 @@ public class WorkDayScheduleService
         int createdByUserId)
     {
         if (effectiveFrom == default)
-            throw new ArgumentException("Invalid effective date.");
+            throw new BusinessException(
+                "work-schedule.invalid-date",
+                "Invalid effective date.");
 
         if (days == null || days.Count != 7)
-            throw new ArgumentException(
+            throw new BusinessException(
+                "work-schedule.invalid-days",
                 "Exactly 7 day flags must be provided.");
 
         var existing = await _repository.GetByEffectiveFromAsync(
             effectiveFrom);
 
         if (existing != null)
-            throw new InvalidOperationException(
+            throw new BusinessException(
+                "work-schedule.duplicate",
                 "A schedule version already exists for this date.");
 
         var version = new WorkDayScheduleVersion

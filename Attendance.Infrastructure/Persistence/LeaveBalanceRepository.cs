@@ -80,6 +80,33 @@ public class LeaveBalanceRepository : ILeaveBalanceRepository
             .ToListAsync();
     }
 
+    public async Task<(List<LeaveRequest> Items, int Total)> GetAdminLeaveRequestsPagedAsync(
+    LeaveStatus? status,
+    int? employeeId,
+    int page,
+    int pageSize)
+{
+    var query = _context.LeaveRequests
+        .AsNoTracking()
+        .AsQueryable();
+
+    if (status.HasValue)
+        query = query.Where(r => r.Status == status.Value);
+
+    if (employeeId.HasValue)
+        query = query.Where(r => r.EmployeeId == employeeId.Value);
+
+    var total = await query.CountAsync();
+
+    var items = await query
+        .OrderByDescending(r => r.CreatedAtUtc)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, total);
+}
+
     // Find a leave request for update
     public async Task<LeaveRequest?> GetLeaveRequestByIdAsync(int id)
     {

@@ -7,6 +7,11 @@ public interface IWorkDayScheduleRepository
 {
     Task<List<WorkDayScheduleVersion>> GetAllAsync();
 
+
+Task<(List<WorkDayScheduleVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize);
+
+
     Task<WorkDayScheduleVersion?> GetEffectiveScheduleAsync(
         DateOnly date);
 

@@ -24,6 +24,26 @@ public class HolidayRepository : IHolidayRepository
             .ToListAsync();
     }
 
+    public async Task<(List<Holiday> Items, int Total)> GetByYearPagedAsync(
+    int year,
+    int page,
+    int pageSize)
+{
+    var query = _context.Holidays
+        .AsNoTracking()
+        .Where(h => h.Date.Year == year);
+
+    var total = await query.CountAsync();
+
+    var items = await query
+        .OrderBy(h => h.Date)
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, total);
+}
+
     public async Task<Holiday?> GetByIdAsync(int id)
     {
         return await _context.Holidays

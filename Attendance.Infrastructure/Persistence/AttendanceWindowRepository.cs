@@ -21,6 +21,25 @@ public class AttendanceWindowRepository : IAttendanceWindowRepository, IEffectiv
             .ToListAsync();
     }
 
+
+public async Task<(List<AttendanceWindowVersion> Items, int TotalCount)>
+    GetPagedAsync(int page, int pageSize)
+{
+    var query = _context.AttendanceWindowVersions
+        .AsNoTracking()
+        .OrderByDescending(v => v.EffectiveFrom);
+
+    var totalCount = await query.CountAsync();
+
+    var items = await query
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, totalCount);
+}
+
+
     public async Task<AttendanceWindowVersion?> GetEffectiveWindowAsync(
         DateOnly date)
     {

@@ -31,6 +31,26 @@ public class AppSettingRepository : IAppSettingRepository
             .ToListAsync();
     }
 
+
+public async Task<(List<AppSetting> Items, int TotalCount)> GetPagedAsync(
+    int page,
+    int pageSize)
+{
+    var query = _context.AppSettings
+        .AsNoTracking()
+        .OrderBy(setting => setting.Key);
+
+    var totalCount = await query.CountAsync();
+
+    var items = await query
+        .Skip((page - 1) * pageSize)
+        .Take(pageSize)
+        .ToListAsync();
+
+    return (items, totalCount);
+}
+
+
     public async Task<AppSetting?> GetByKeyAsync(string key)
     {
         return await _context.AppSettings

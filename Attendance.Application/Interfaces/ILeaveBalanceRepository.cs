@@ -24,6 +24,12 @@ public interface ILeaveBalanceRepository
         LeaveStatus? status,
         int? employeeId);
 
+    Task<(List<LeaveRequest> Items, int Total)> GetAdminLeaveRequestsPagedAsync(
+    LeaveStatus? status,
+    int? employeeId,
+    int page,
+    int pageSize);
+
     // Find a leave request for update
     Task<LeaveRequest?> GetLeaveRequestByIdAsync(int id);
 

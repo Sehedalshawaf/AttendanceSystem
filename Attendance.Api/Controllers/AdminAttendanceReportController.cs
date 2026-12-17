@@ -24,12 +24,12 @@ public class AdminAttendanceReportController : ControllerBase
         [FromQuery] DateOnly? to)
     {
         if (!from.HasValue || !to.HasValue)
-        {
-            return BadRequest(new
-            {
-                message = "from ve to tarihleri zorunludur."
-            });
-        }
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Missing date parameters",
+        detail: "from ve to tarihleri zorunludur.");
+}
 
         List<int>? parsedEmployeeIds = null;
 
@@ -38,13 +38,13 @@ public class AdminAttendanceReportController : ControllerBase
             var parts = employeeIds.Split(',');
 
             if (parts.Any(part =>
-                !int.TryParse(part.Trim(), out var id) || id <= 0))
-            {
-                return BadRequest(new
-                {
-                    message = "employeeIds geçersiz."
-                });
-            }
+    !int.TryParse(part.Trim(), out var id) || id <= 0))
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid employee IDs",
+        detail: "employeeIds geçersiz.");
+}
 
             parsedEmployeeIds = parts
                 .Select(part => int.Parse(part.Trim()))
@@ -62,11 +62,11 @@ public class AdminAttendanceReportController : ControllerBase
             return Ok(report);
         }
         catch (ArgumentException ex)
-        {
-            return BadRequest(new
-            {
-                message = ex.Message
-            });
-        }
+{
+    return Problem(
+        statusCode: StatusCodes.Status400BadRequest,
+        title: "Invalid attendance report request",
+        detail: ex.Message);
+}
     }
 }
