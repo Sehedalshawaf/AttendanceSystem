@@ -1263,9 +1263,25 @@ function AdminConfigurationPage({ page, employees, attendance, onRefresh }) {
       }
 
       if (page === "attendanceWindow") {
-        const result = await api.attendanceWindow();
-        setWindowHistory(result?.data ?? result);
-      }
+  const result = await api.attendanceWindow();
+  const history = result?.data ?? result;
+
+  setWindowHistory(history);
+
+  const current = history?.current ?? history?.Current;
+
+  if (current) {
+    setWindowForm({
+      effectiveFrom: (current.effectiveFrom ?? current.EffectiveFrom).slice(0, 10),
+      dayAnchorLocalTime: (current.dayAnchorLocalTime ?? current.DayAnchorLocalTime).slice(0, 5),
+      startLocalTime: (current.startLocalTime ?? current.StartLocalTime).slice(0, 5),
+      endLocalTime: (current.endLocalTime ?? current.EndLocalTime).slice(0, 5),
+      checkInOpensLocalTime: (current.checkInOpensLocalTime ?? current.CheckInOpensLocalTime).slice(0, 5),
+      checkInClosesLocalTime: (current.checkInClosesLocalTime ?? current.CheckInClosesLocalTime).slice(0, 5),
+      graceMinutes: current.graceMinutes ?? current.GraceMinutes
+    });
+  }
+}
 
       if (page === "settings") {
         const result = await api.settings();
