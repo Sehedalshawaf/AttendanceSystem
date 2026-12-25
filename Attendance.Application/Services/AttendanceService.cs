@@ -97,7 +97,8 @@ public class AttendanceService
         return (null, record);
     }
 
-    
+   
+
 public async Task<(string? ErrorCode, AttendanceRecord? Record)> CheckOutAsync(
     int employeeId)
 {
@@ -110,7 +111,8 @@ public async Task<(string? ErrorCode, AttendanceRecord? Record)> CheckOutAsync(
     var window = await _attendanceWindowService.GetEffectiveWindowAsync(today);
 
     if (window == null)
-        throw new InvalidOperationException("Etkin attendance window bulunamadı.");
+        throw new InvalidOperationException(
+            "Etkin attendance window bulunamadı.");
 
     var currentAttendanceDate =
         AttendanceDayResolver.AttendanceDayOf(now, window, timeZone);
@@ -122,21 +124,24 @@ public async Task<(string? ErrorCode, AttendanceRecord? Record)> CheckOutAsync(
         currentAttendanceDate,
         previousAttendanceDate);
 
+    // Önce açık kayıtları ara.
+    // Hem bugünkü hem önceki günün kaydı açıksa eski olanı seç.
     var record = records
-        .Where(item => item.CheckOutAtUtc == null)
+        .Where(item =>
+            item.CheckOutAtUtc == null &&
+            item.CheckInAtUtc <= now)
         .OrderBy(item => item.AttendanceDate)
         .ThenBy(item => item.CheckInAtUtc)
         .FirstOrDefault();
 
-    record ??= records
-        .OrderByDescending(item => item.AttendanceDate)
-        .ThenByDescending(item => item.CheckInAtUtc)
-        .FirstOrDefault();
+    
 
     if (record == null)
+    {
         throw new BusinessException(
-    "check-out.no-check-in",
-    "Çıkış yapabilmek için önce giriş kaydınız bulunmalıdır.");
+            "check-out.no-check-in",
+            "Çıkış yapabilmek için önce giriş kaydınız bulunmalıdır.");
+    }
 
     record.CheckOutAtUtc = now;
 

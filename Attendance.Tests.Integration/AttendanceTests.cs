@@ -1755,19 +1755,20 @@ public async Task Employee_CheckOutWithClosedRecord_UpdatesCheckoutTime()
     var response = await client.PostAsync("/me/check-out", null);
 
     // Assert
-    Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
-    using var scopeAfter = _factory.CreateDbContextScope();
+using var scopeAfter = _factory.CreateDbContextScope();
 
-    var dbAfter = scopeAfter.ServiceProvider
-        .GetRequiredService<AttendanceDbContext>();
+var dbAfter = scopeAfter.ServiceProvider
+    .GetRequiredService<AttendanceDbContext>();
 
-    var updatedRecord = await dbAfter.AttendanceRecords
-        .FirstAsync(record => record.Id == recordId);
+var updatedRecord = await dbAfter.AttendanceRecords
+    .FirstAsync(record => record.Id == recordId);
 
-    Assert.Equal(
-        now.AddMinutes(1).UtcDateTime,
-        updatedRecord.CheckOutAtUtc);
+// Mevcut çıkış saati değişmemeli.
+Assert.Equal(
+    now.AddHours(-1).UtcDateTime,
+    updatedRecord.CheckOutAtUtc);
 }
 
     

@@ -26,6 +26,7 @@ public class AttendanceRecordRepository : IAttendanceRecordRepository
 
     
 
+
 public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
     int employeeId,
     DateOnly currentAttendanceDate,
@@ -40,6 +41,7 @@ public async Task<List<AttendanceRecord>> GetRecordsForCheckoutAsync(
         .ThenBy(r => r.CheckInAtUtc)
         .ToListAsync();
 }
+
 
 
 
