@@ -6,3 +6,6 @@
 *.suo
 TestResults/
 AttendanceSystem-Review.zip
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.env
