@@ -105,7 +105,27 @@ public async Task<(List<Employee> Items, int TotalCount)> GetEmployeesAsync(
 }
 public async Task<Employee?> GetEmployeeByIdAsync(int id)
 {
-    return await _employeeRepository.GetByIdAsync(id);
+    var employee = await _employeeRepository.GetByIdAsync(id);
+
+    if (employee == null)
+        return null;
+
+    var companyDate = await _companyTimeZoneService.GetCompanyDateAsync();
+
+    await _leaveBalanceService.EnsureYearRowAsync(
+        employee.Id,
+        companyDate.Year);
+
+    return employee;
+}
+
+public async Task<int> GetEmployeeVacationBalanceAsync(int employeeId)
+{
+    var companyDate = await _companyTimeZoneService.GetCompanyDateAsync();
+
+    return await _leaveBalanceService.GetBalanceAsync(
+        employeeId,
+        companyDate.Year);
 }
 public async Task<Employee?> UpdateEmployeeAsync(
     int id,
