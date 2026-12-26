@@ -969,8 +969,17 @@ function EmployeeModal({ onClose, onCreated }) {
   );
 }
 
-function EmployeeDetailsModal({ employee, onClose }) {
+
+function EmployeeDetailsModal({ employee, onClose, onSaved }) {
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [delta, setDelta] = useState("");
+  const [reason, setReason] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
   if (!employee) return null;
+
+  const employeeId = employee.id ?? employee.Id;
 
   const fields = [
     ["Ad", employee.firstName ?? employee.FirstName],
@@ -980,8 +989,49 @@ function EmployeeDetailsModal({ employee, onClose }) {
     ["İşe başlama tarihi", formatDate(employee.hireDate ?? employee.HireDate)],
     ["Günlük çalışma saati", `${employee.requiredHoursPerDay ?? employee.RequiredHoursPerDay ?? "—"} saat`],
     ["Yıllık izin hakkı", `${employee.annualVacationDays ?? employee.AnnualVacationDays ?? "—"} gün`],
+    ["Kalan yıllık izin", `${employee.remainingVacationDays ?? employee.RemainingVacationDays ?? "—"} gün`],
     ["Durum", (employee.isActive ?? employee.IsActive) ? "Aktif" : "Pasif"]
   ];
+
+  async function submitAdjustment(e) {
+    e.preventDefault();
+    setError("");
+
+    const numericYear = Number(year);
+    const numericDelta = Number(delta);
+
+    if (!Number.isInteger(numericYear) || numericYear < 2000 || numericYear > 2100) {
+      setError("Geçerli bir yıl girin.");
+      return;
+    }
+
+    if (!Number.isFinite(numericDelta) || numericDelta === 0) {
+      setError("İzin gün farkı sıfırdan farklı olmalıdır.");
+      return;
+    }
+
+    if (!reason.trim()) {
+      setError("İşlem açıklaması zorunludur.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await api.adjustEmployeeLeaveBalance(employeeId, {
+        year: numericYear,
+        delta: numericDelta,
+        reason: reason.trim()
+      });
+
+      await onSaved();
+      onClose();
+    } catch (err) {
+      setError(err.message || "İzin bakiyesi güncellenemedi.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="modal-backdrop" onMouseDown={e => {
@@ -994,7 +1044,9 @@ function EmployeeDetailsModal({ employee, onClose }) {
             <h2>Personel detayları</h2>
             <p>{getName(employee)}</p>
           </div>
-          <button className="icon-button" onClick={onClose}><X size={20}/></button>
+          <button className="icon-button" onClick={onClose}>
+            <X size={20}/>
+          </button>
         </div>
 
         <div className="employee-detail-grid">
@@ -1006,11 +1058,73 @@ function EmployeeDetailsModal({ employee, onClose }) {
           ))}
         </div>
 
-        <div className="modal-actions">
-          <button type="button" className="cancel-button" onClick={onClose}>
-            Kapat
-          </button>
+        <div className="form-section-title second">
+          <BriefcaseBusiness size={16} />
+          Manuel izin bakiyesi düzenleme
         </div>
+
+        <form onSubmit={submitAdjustment}>
+          <div className="form-grid">
+            <div className="form-field">
+              <label>İşlem yılı</label>
+              <input
+                type="number"
+                min="2000"
+                max="2100"
+                value={year}
+                onChange={e => setYear(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-field">
+              <label>Gün farkı (+ / -)</label>
+              <input
+                type="number"
+                step="1"
+                value={delta}
+                onChange={e => setDelta(e.target.value)}
+                placeholder="Örn. 5 veya -3"
+                required
+              />
+            </div>
+
+            <div className="form-field full">
+              <label>İşlem açıklaması</label>
+              <textarea
+                value={reason}
+                onChange={e => setReason(e.target.value)}
+                placeholder="İzin bakiyesi değişikliğinin nedeni..."
+                rows={3}
+                required
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="form-error">
+              <AlertCircle size={16}/>{error}
+            </div>
+          )}
+
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="cancel-button"
+              onClick={onClose}
+            >
+              Kapat
+            </button>
+
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={loading}
+            >
+              {loading ? "Kaydediliyor..." : "İzin bakiyesini güncelle"}
+            </button>
+          </div>
+        </form>
       </section>
     </div>
   );
@@ -2145,40 +2259,72 @@ const [employeeActionBusy, setEmployeeActionBusy] = useState(false);
   const [reportError, setReportError] = useState("");
   const [reportEmployee, setReportEmployee] = useState("all");
   const [data, setData] = useState({
-    employees: [],
-    attendance: [],
-    leaves: []
-  });
+  employees: [],
+  attendance: [],
+  leaves: []
+});
+
+const [pagination, setPagination] = useState({
+  employees: { page: 1, pageSize: 10, total: 0 },
+  attendance: { page: 1, pageSize: 10, total: 0 },
+  leaves: { page: 1, pageSize: 10, total: 0 }
+});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function refresh() {
-    if (!authenticated) return;
-    setLoading(true);
-    setError("");
+  if (!authenticated) return;
+  setLoading(true);
+  setError("");
 
-    const results = await Promise.allSettled([
-      api.employees({ page: 1, pageSize: 100 }),
-      api.attendance({ page: 1, pageSize: 100 }),
-      api.leaves({ page: 1, pageSize: 100 })
-    ]);
+  const results = await Promise.allSettled([
+    api.employees({ page: 1, pageSize: 10 }),
+    api.attendance({ page: 1, pageSize: 10 }),
+    api.leaves({ page: 1, pageSize: 10 })
+  ]);
 
-    setData(previous => ({
-      employees: results[0].status === "fulfilled"
-        ? getRows(results[0].value) : previous.employees,
-      attendance: results[1].status === "fulfilled"
-        ? getRows(results[1].value) : previous.attendance,
-      leaves: results[2].status === "fulfilled"
-        ? getRows(results[2].value) : previous.leaves
-    }));
+  const keys = ["employees", "attendance", "leaves"];
 
-    const rejected = results.filter(x => x.status === "rejected");
-    if (rejected.length) {
-      setError("Bazı veriler yüklenemedi. Oturumunuzun geçerli olduğunu ve API bağlantısını kontrol edin.");
-    }
+  setData(previous => {
+    const next = { ...previous };
 
-    setLoading(false);
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        const key = keys[index];
+        next[key] = getRows(result.value);
+      }
+    });
+
+    return next;
+  });
+
+  setPagination(previous => {
+    const next = { ...previous };
+
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        const key = keys[index];
+        const response = result.value?.data ?? result.value;
+
+        next[key] = {
+          page: response?.page ?? 1,
+          pageSize: response?.pageSize ?? 10,
+          total: response?.total ?? response?.totalCount ?? 0
+        };
+      }
+    });
+
+    return next;
+  });
+
+  const rejected = results.filter(x => x.status === "rejected");
+
+  if (rejected.length) {
+    setError("Bazı veriler yüklenemedi. Oturumunuzun geçerli olduğunu ve API bağlantısını kontrol edin.");
   }
+
+  setLoading(false);
+}
 
   useEffect(() => {
     refresh();
@@ -2272,7 +2418,68 @@ async function changeEmployeeStatus(employee, action) {
     setEmployeeActionBusy(false);
   }
 }
+function changePage(key, direction) {
+  setPagination(previous => {
+    const current = previous[key];
+    const totalPages = Math.max(
+      1,
+      Math.ceil(current.total / current.pageSize)
+    );
 
+    const nextPage = Math.min(
+      totalPages,
+      Math.max(1, current.page + direction)
+    );
+
+    return {
+      ...previous,
+      [key]: {
+        ...current,
+        page: nextPage
+      }
+    };
+  });
+}
+
+async function loadPage(key, page) {
+  const loaders = {
+    employees: api.employees,
+    attendance: api.attendance,
+    leaves: api.leaves
+  };
+
+  const current = pagination[key];
+
+  try {
+    setLoading(true);
+    setError("");
+
+    const result = await loaders[key]({
+      page,
+      pageSize: current.pageSize
+    });
+
+    const response = result?.data ?? result;
+
+    setData(previous => ({
+      ...previous,
+      [key]: getRows(result)
+    }));
+
+    setPagination(previous => ({
+      ...previous,
+      [key]: {
+        page: response?.page ?? page,
+        pageSize: response?.pageSize ?? current.pageSize,
+        total: response?.total ?? response?.totalCount ?? 0
+      }
+    }));
+  } catch (err) {
+    setError(err.message || "Sayfa yüklenemedi.");
+  } finally {
+    setLoading(false);
+  }
+}
 
   async function generateReport() {
     if (!reportFrom || !reportTo || reportFrom > reportTo) {
@@ -2521,6 +2728,37 @@ if (!authenticated) {
   onReactivate={person => changeEmployeeStatus(person, "reactivate")}
   onResetPassword={setPasswordEmployee}
 />
+            <div className="pagination-controls">
+  <span>
+    Sayfa {pagination.employees.page} /{" "}
+    {Math.max(1, Math.ceil(
+      pagination.employees.total / pagination.employees.pageSize
+    ))}
+    {" · "}Toplam {pagination.employees.total} personel
+  </span>
+
+  <div>
+    <button
+      type="button"
+      disabled={pagination.employees.page <= 1 || loading}
+      onClick={() => loadPage("employees", pagination.employees.page - 1)}
+    >
+      Önceki
+    </button>
+
+    <button
+      type="button"
+      disabled={
+        pagination.employees.page >= Math.ceil(
+          pagination.employees.total / pagination.employees.pageSize
+        ) || loading
+      }
+      onClick={() => loadPage("employees", pagination.employees.page + 1)}
+    >
+      Sonraki
+    </button>
+  </div>
+</div>
             </Panel>
           )}
 
@@ -2540,6 +2778,43 @@ if (!authenticated) {
                 <button className="cancel-button filter-clear" onClick={()=>{setAttendanceEmployee("all");setAttendanceFrom("");setAttendanceTo("");}}>Filtreleri temizle</button>
               </div>
               <GenericTable data={filteredAttendance} kind="attendance" employees={data.employees} onEditAttendance={record => { setAttendanceFormRecord(record); setAttendanceFormOpen(true); }}/>
+              <div className="pagination-controls">
+  <span>
+    Sayfa {pagination.attendance.page} / {Math.max(
+      1,
+      Math.ceil(
+        pagination.attendance.total / pagination.attendance.pageSize
+      )
+    )}
+    {" · "}Toplam {pagination.attendance.total} kayıt
+  </span>
+
+  <div>
+    <button
+      type="button"
+      disabled={pagination.attendance.page <= 1 || loading}
+      onClick={() =>
+        loadPage("attendance", pagination.attendance.page - 1)
+      }
+    >
+      Önceki
+    </button>
+
+    <button
+      type="button"
+      disabled={
+        pagination.attendance.page >= Math.ceil(
+          pagination.attendance.total / pagination.attendance.pageSize
+        ) || loading
+      }
+      onClick={() =>
+        loadPage("attendance", pagination.attendance.page + 1)
+      }
+    >
+      Sonraki
+    </button>
+  </div>
+</div>
             </Panel>
           )}
 
@@ -2564,6 +2839,43 @@ if (!authenticated) {
               </div>
               <GenericTable data={filteredLeaves} kind="leaves" employees={data.employees}
                 onApprove={id=>decideLeave(id,"approve")} onReject={id=>decideLeave(id,"reject")} busyId={leaveBusyId}/>
+              <div className="pagination-controls">
+  <span>
+    Sayfa {pagination.leaves.page} / {Math.max(
+      1,
+      Math.ceil(
+        pagination.leaves.total / pagination.leaves.pageSize
+      )
+    )}
+    {" · "}Toplam {pagination.leaves.total} kayıt
+  </span>
+
+  <div>
+    <button
+      type="button"
+      disabled={pagination.leaves.page <= 1 || loading}
+      onClick={() =>
+        loadPage("leaves", pagination.leaves.page - 1)
+      }
+    >
+      Önceki
+    </button>
+
+    <button
+      type="button"
+      disabled={
+        pagination.leaves.page >= Math.ceil(
+          pagination.leaves.total / pagination.leaves.pageSize
+        ) || loading
+      }
+      onClick={() =>
+        loadPage("leaves", pagination.leaves.page + 1)
+      }
+    >
+      Sonraki
+    </button>
+  </div>
+</div>
             </Panel>
           )}
 
@@ -2629,6 +2941,7 @@ if (!authenticated) {
   <EmployeeDetailsModal
     employee={detailsEmployee}
     onClose={() => setDetailsEmployee(null)}
+    onSaved={refresh}
   />
 )}
 

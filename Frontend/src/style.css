@@ -737,6 +737,51 @@ tbody tr:hover { background: #fbfcfe; }
   color: #a4afbc;
   font-size: 9px;
 }
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 4px 4px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  color: var(--text-muted, #888);
+  font-size: 13px;
+}
+
+.pagination-controls > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-controls button {
+  padding: 8px 14px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  background: var(--card-bg, #fff);
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+
+.pagination-controls button:hover:not(:disabled) {
+  border-color: #f4aea3;
+  background: #f4aea3;
+  color: #333;
+}
+
+.pagination-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .pagination-controls {
+    flex-wrap: wrap;
+  }
+}
 
 .page-footer span:last-child { display: flex; align-items: center; gap: 7px; }
 .page-footer i { width: 5px; height: 5px; border-radius: 50%; background: #31b58a; }
@@ -746,7 +791,7 @@ tbody tr:hover { background: #fbfcfe; }
   inset: 0;
   z-index: 100;
   display: grid;
-  place-items: center;
+  place-items: safe center;
   padding: 20px;
   overflow-y: auto;
   background: #14243b80;

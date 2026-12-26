@@ -94,6 +94,8 @@ public async Task<IActionResult> GetById(int id)
         title: "Employee not found",
         detail: "The requested employee was not found.");
 }
+var remainingVacationDays =
+    await _employeeService.GetEmployeeVacationBalanceAsync(id);
 
     return Ok(new
     {
@@ -104,6 +106,7 @@ public async Task<IActionResult> GetById(int id)
         employee.UserId,
         employee.RequiredHoursPerDay,
         employee.AnnualVacationDays,
+        RemainingVacationDays = remainingVacationDays,
         employee.HireDate,
         employee.IsActive,
         employee.DeactivatedAtUtc
